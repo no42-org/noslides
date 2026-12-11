@@ -80,9 +80,12 @@ The cockpit keeps the loaded script in the browser's local storage, so it surviv
 | `Alt` + `↓` or `Alt` + `→` | Next step |
 | `Alt` + `↑` or `Alt` + `←` | Previous step |
 | Click a step | Jump to that step |
+| Click the clipboard icon in front of a command | Jump to that step and paste its command into the terminal |
 
 Moving to a step copies its command to the clipboard.
-Paste it into the terminal when you are ready to run it.
+Paste it into the terminal when you are ready to run it, or let the clipboard icon do it.
+A pasted command waits on the command line until you press `Enter`.
+The `$` in the runbook is decoration and is not pasted.
 The step shown when the page loads is not copied until you select it.
 
 ## Keep time
