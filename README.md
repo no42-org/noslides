@@ -80,14 +80,17 @@ The cockpit keeps the loaded script in the browser's local storage, so it surviv
 | `Alt` + `↓` or `Alt` + `→` | Next step |
 | `Alt` + `↑` or `Alt` + `←` | Previous step |
 | Click a step | Jump to that step |
-| Click the clipboard icon in front of a command | Jump to that step and paste its command into the terminal |
+| Click the clipboard icon in front of a command | Jump to that step and type its command into the terminal |
 
 Moving to a step copies its command to the clipboard.
 Paste it into the terminal when you are ready to run it, or let the clipboard icon do it.
-A pasted command waits on the command line until you press `Enter`.
+The clipboard icon types a one-line command key by key.
+Pressing a key while it types completes the command first.
+A command with several lines is pasted in one go.
+The command waits on the command line until you press `Enter`.
 A command with several lines needs a shell with bracketed paste for that: zsh, fish, or bash from 5.1.
 The bash 3.2 that ships with macOS runs every line but the last at once.
-The `$` in the runbook is decoration and is not pasted.
+The `$` in the runbook is decoration and is not sent.
 The step shown when the page loads is not copied until you select it.
 
 ## Keep time
