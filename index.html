@@ -689,6 +689,15 @@
       }
     }, true);
 
+    /**
+     * Returns the WebSocket URL of the ttyd server for this demo.
+     * start-demo.sh puts ttyd under a secret path and passes that path as the
+     * page's URL fragment, e.g. "#/3f9c". Without a fragment it is the ttyd root.
+     */
+    function ttydSocketUrl(fragment) {
+      return `ws://localhost:7681${fragment.slice(1)}/ws`;
+    }
+
     document.fonts.load('18px "StageNerdFont"').then(() => {
       const term = new Terminal({
         fontFamily: '"StageNerdFont", "JetBrains Mono", monospace',
@@ -701,7 +710,7 @@
       term.open(document.getElementById('terminal'));
       fitAddon.fit();
 
-      const ws = new WebSocket('ws://localhost:7681/ws', ['tty']);
+      const ws = new WebSocket(ttydSocketUrl(location.hash), ['tty']);
       ws.binaryType = 'arraybuffer';
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();

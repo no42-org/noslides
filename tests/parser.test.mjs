@@ -22,6 +22,7 @@ function pageFunction(name, nextCode) {
 }
 
 const parseDemoMarkdown = pageFunction("parseDemoMarkdown", "function applyMarkdownText(");
+const ttydSocketUrl = pageFunction("ttydSocketUrl", "document.fonts.load(");
 
 const example = read("examples/demo.md");
 
@@ -75,4 +76,12 @@ test("fills in missing speaker notes", () => {
 
 test("returns no steps without a step heading", () => {
   assert.equal(parseDemoMarkdown("# Title\n\nSome text\n").steps.length, 0);
+});
+
+test("connects to the secret ttyd path from the URL fragment", () => {
+  assert.equal(ttydSocketUrl("#/3f9c"), "ws://localhost:7681/3f9c/ws");
+});
+
+test("connects to the ttyd root without a URL fragment", () => {
+  assert.equal(ttydSocketUrl(""), "ws://localhost:7681/ws");
 });
