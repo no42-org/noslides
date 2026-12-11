@@ -10,13 +10,77 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # keeps other web pages in the browser from connecting to it.
 TTYD_PATH="/$(openssl rand -hex 16)"
 
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--browser" ]; }; then
+  echo "Usage: $0 [--browser]" >&2
+  exit 2
+fi
+BROWSER=false
+[ "${1:-}" = "--browser" ] && BROWSER=true
+
 # Clean up any leftover background processes on exit
 cleanup() {
   echo ""
   echo "Stopping the background ttyd server..."
   kill "${TTYD_PID:-}" 2>/dev/null || true
+  if [ -n "${CHROME_PID:-}" ]; then
+    echo "Stopping the audience browser..."
+    kill "$CHROME_PID" 2>/dev/null || true
+  fi
 }
 trap cleanup EXIT INT TERM
+
+# Print the process id (pid) or the bundle path of the app in front.
+# Usage: front_app pid|bundlepath. Prints nothing when macOS has no value.
+front_app() {
+  case "$1" in
+    pid) lsappinfo info -only pid "$(lsappinfo front)" | sed -n 's/^ *pid = \([0-9][0-9]*\).*/\1/p' ;;
+    bundlepath) lsappinfo info -only bundlepath "$(lsappinfo front)" | sed -n 's/^ *bundle path="\(.*\)"$/\1/p' ;;
+  esac
+}
+
+# Exit 1 unless $2 is usable inside the tmux key bindings. $1 names the app.
+# The path goes into a quoted tmux command, which cannot carry these characters.
+require_bundle_path() {
+  case "$2" in
+    "") echo "Cannot tell which app is $1." >&2; exit 1 ;;
+    *"'"*|*"#"*|*"%"*) echo "The path of $1 has a character the tmux keys cannot carry: $2" >&2; exit 1 ;;
+  esac
+}
+
+if $BROWSER; then
+  CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  if [ ! -x "$CHROME" ]; then
+    echo "Google Chrome is needed for --browser." >&2
+    exit 1
+  fi
+  # Chrome takes the front when it starts, so note the audience terminal first.
+  TERMINAL_APP="$(front_app bundlepath)"
+  TERMINAL_PID="$(front_app pid)"
+  require_bundle_path "the audience terminal" "$TERMINAL_APP"
+
+  CHROME_PROFILE="$HOME/Library/Application Support/noslides/chrome-profile"
+  mkdir -p "$CHROME_PROFILE"
+  rm -f "$CHROME_PROFILE/DevToolsActivePort"
+  # Port 0 lets Chrome pick a free debugging port. It listens on loopback only.
+  "$CHROME" --user-data-dir="$CHROME_PROFILE" --remote-debugging-port=0 \
+    --remote-allow-origins="http://localhost:${TTYD_PORT}" \
+    --disable-backgrounding-occluded-windows --no-first-run --no-default-browser-check \
+    --window-size=1280,800 --app='data:text/html,<title>noslides</title>' > /dev/null 2>&1 &
+  CHROME_PID=$!
+
+  # DevToolsActivePort: line 1 is the port, line 2 the browser's socket path.
+  for _ in $(seq 50); do
+    [ "$(grep -c . "$CHROME_PROFILE/DevToolsActivePort" 2>/dev/null)" = 2 ] && break
+    sleep 0.2
+  done
+  CHROME_DEBUG_PORT="$(sed -n 1p "$CHROME_PROFILE/DevToolsActivePort" 2>/dev/null || true)"
+  CHROME_DEBUG_PATH="$(sed -n 2p "$CHROME_PROFILE/DevToolsActivePort" 2>/dev/null || true)"
+  if [ -z "$CHROME_DEBUG_PORT" ] || [ -z "$CHROME_DEBUG_PATH" ]; then
+    echo "The audience Chrome did not report its debugging port." >&2
+    exit 1
+  fi
+  COCKPIT_FRAGMENT="#browser=ws://127.0.0.1:${CHROME_DEBUG_PORT}${CHROME_DEBUG_PATH}"
+fi
 
 # 1. Start or reset the detached audience tmux session with clean formatting
 tmux kill-session -t "$SESSION" 2>/dev/null || true
@@ -32,7 +96,32 @@ TTYD_PID=$!
 
 # Open the cockpit in your default browser (comment out if you prefer opening manually)
 sleep 0.5
-open "http://localhost:${TTYD_PORT}${TTYD_PATH}/"
+open "http://localhost:${TTYD_PORT}${TTYD_PATH}/${COCKPIT_FRAGMENT:-}"
+
+if $BROWSER; then
+  # The cockpit's browser comes to the front. The audience Chrome may share its
+  # bundle path, so tell them apart by process id. Activation can take seconds.
+  for _ in $(seq 25); do
+    FRONT_PID="$(front_app pid)"
+    [ -n "$FRONT_PID" ] && [ "$FRONT_PID" != "$CHROME_PID" ] && [ "$FRONT_PID" != "$TERMINAL_PID" ] && break
+    FRONT_PID=""
+    sleep 0.2
+  done
+  COCKPIT_APP=""
+  [ -z "$FRONT_PID" ] || COCKPIT_APP="$(front_app bundlepath)"
+  require_bundle_path "the cockpit's browser" "$COCKPIT_APP"
+
+  # A web page cannot raise another app's window. The cockpit sends these two
+  # key sequences over its terminal connection instead (SHOW_TERMINAL_KEY and
+  # RETURN_KEYBOARD_KEY in index.html). tmux catches them as user keys and runs
+  # the commands unseen, so nothing shows in the audience terminal.
+  tmux set-option -s 'user-keys[0]' $'\e[9001~'
+  tmux set-option -s 'user-keys[1]' $'\e[9002~'
+  for table in root copy-mode copy-mode-vi; do
+    tmux bind-key -T "$table" User0 run-shell -b "open -a '$TERMINAL_APP' && open -a '$COCKPIT_APP'"
+    tmux bind-key -T "$table" User1 run-shell -b "open -a '$COCKPIT_APP'"
+  done
+fi
 
 # 3. Clear and attach current Ghostty window as the clean audience-facing terminal
 tmux send-keys -t "$SESSION" "clear" C-m
