@@ -57,12 +57,36 @@
       width: 100vw;
       overflow: hidden;
       display: grid;
-      grid-template-rows: 52px 1fr 26vh;
+      grid-template-rows: 52px 1fr 26vh 26px;
       grid-template-columns: 72% 28%;
       grid-template-areas:
         "header header"
         "terminal runbook"
-        "notes runbook";
+        "notes runbook"
+        "footer footer";
+    }
+
+    /* BOTTOM FOOTER */
+    .footer {
+      grid-area: footer;
+      background: var(--cockpit-900);
+      border-top: 1px solid var(--slate-800);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--slate-500);
+    }
+
+    .footer a {
+      color: var(--indigo-300);
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      color: #ffffff;
+      text-decoration: underline;
     }
 
     /* TOP HEADER */
@@ -456,6 +480,12 @@
     </div>
     <div class="spoken-script" id="spokenScript"></div>
   </section>
+
+  <footer class="footer">
+    <span>Made with ❤️ in 🇪🇺</span>
+    <span>·</span>
+    <a href="https://ko-fi.com/indigo423" target="_blank" rel="noopener noreferrer">buy me a coffee</a>
+  </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
