@@ -1323,6 +1323,38 @@
         : { type: "rawKeyDown", ...params };
     }
 
+    // JavaScript source that draws a pointer where the mouse is in a page's
+    // top frame. Safe to run twice in one page. The macOS cursor does not
+    // follow the protocol's mouse events, so without it the audience sees
+    // hovers and clicks with nothing pointing at them.
+    // It uses DOM calls and style properties, because a page's
+    // Content-Security-Policy may forbid inline styles. It appends the
+    // pointer on a move, so it may run before the page has a root element.
+    // Frames draw none, because theirs would show beside the top frame's.
+    const POINTER_SCRIPT = `(() => {
+      if (window !== top || window.__noslidesPointer) return;
+      window.__noslidesPointer = true;
+      const svg = "http://www.w3.org/2000/svg";
+      const pointer = document.createElementNS(svg, "svg");
+      pointer.setAttribute("width", "18");
+      pointer.setAttribute("height", "26");
+      const arrow = document.createElementNS(svg, "path");
+      arrow.setAttribute("d", "M1 1V21L6 16.5L9.5 24.5L12.5 23.2L9 15.5H15.5Z");
+      arrow.setAttribute("fill", "#fff");
+      arrow.setAttribute("stroke", "#000");
+      arrow.setAttribute("stroke-width", "1.5");
+      arrow.setAttribute("stroke-linejoin", "round");
+      pointer.append(arrow);
+      Object.assign(pointer.style, {
+        position: "fixed", left: "0", top: "0", zIndex: "2147483647", pointerEvents: "none", display: "none",
+      });
+      addEventListener("mousemove", (e) => {
+        pointer.style.transform = "translate(" + e.clientX + "px, " + e.clientY + "px)";
+        pointer.style.display = "block";
+        if (!pointer.isConnected) document.documentElement.append(pointer);
+      }, true);
+    })();`;
+
     /**
      * Drives the audience Chrome over `socket`, a WebSocket to its
      * browser-level debugging address, and returns
@@ -1338,7 +1370,8 @@
      * the page's window was closed or the page crashed, or Chrome had no
      * page to attach to.
      * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
-     * page CSS pixels. `key` takes the result of `protocolKey`.
+     * page CSS pixels, and every page shows a pointer where the last move
+     * went. `key` takes the result of `protocolKey`.
      * Every method may be called at any time. Calls made before the module
      * has attached to the page are sent once it has. Calls after the page
      * is lost do nothing. `raise()` brings the audience window to the front
@@ -1402,6 +1435,8 @@
             reportAddress(target.url);
             send("Page.enable", {}, sessionId);
             send("Page.startScreencast", { format: "jpeg", quality: 80 }, sessionId);
+            send("Page.addScriptToEvaluateOnNewDocument", { source: POINTER_SCRIPT }, sessionId);
+            send("Runtime.evaluate", { expression: POINTER_SCRIPT }, sessionId);
             // Chrome now reports every target, those already open included.
             send("Target.setDiscoverTargets", { discover: true });
             waiting.splice(0).forEach((run) => run());

@@ -14,8 +14,9 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 const page = read("index.html");
 
 /**
- * Returns the page's functions `names` as an object. They must sit together
- * in the page, `names[0]` first, and their source ends where `nextCode` begins.
+ * Returns the page's functions and constants `names` as an object. They must
+ * sit together in the page, function `names[0]` first, and their source ends
+ * where `nextCode` begins.
  */
 function pageFunctions(names, nextCode) {
   const start = page.indexOf(`function ${names[0]}(`);
@@ -25,8 +26,8 @@ function pageFunctions(names, nextCode) {
 }
 
 const { webAddress, parseDemoMarkdown } = pageFunctions(["webAddress", "parseDemoMarkdown"], "function applyMarkdownText(");
-const { stageForStep, pagePoint, protocolKey, createAudienceBrowser } = pageFunctions(
-  ["stageForStep", "pagePoint", "protocolKey", "createAudienceBrowser"],
+const { stageForStep, pagePoint, protocolKey, createAudienceBrowser, POINTER_SCRIPT } = pageFunctions(
+  ["stageForStep", "pagePoint", "protocolKey", "createAudienceBrowser", "POINTER_SCRIPT"],
   "// Wait for the font",
 );
 const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
@@ -404,7 +405,10 @@ const methods = (sent) => sent.map((m) => m.method);
 test("the module attaches to the page and starts the picture", () => {
   const t = audienceBrowserOnFakeSocket();
   attach(t);
-  assert.deepEqual(methods(t.sent), ["Target.getTargets", "Target.attachToTarget", "Page.enable", "Page.startScreencast", "Target.setDiscoverTargets"]);
+  assert.deepEqual(methods(t.sent), [
+    "Target.getTargets", "Target.attachToTarget", "Page.enable", "Page.startScreencast",
+    "Page.addScriptToEvaluateOnNewDocument", "Runtime.evaluate", "Target.setDiscoverTargets",
+  ]);
   assert.deepEqual(t.sent[1].params, { targetId: "P", flatten: true });
   assert.deepEqual(t.sent[3].params, { format: "jpeg", quality: 80 });
   assert.ok(t.sent.slice(2, 4).every((m) => m.sessionId === "S"));
@@ -436,6 +440,21 @@ test("every other page in the audience browser is closed", () => {
   assert.deepEqual(methods(messages), ["Target.closeTarget"]);
   assert.deepEqual(messages[0].params, { targetId: "N" });
   assert.equal(messages[0].sessionId, undefined);
+});
+
+test("the pointer script is put into the current page and every later one", () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.browser.back();
+  attach(t);
+  const added = t.sent.find((m) => m.method === "Page.addScriptToEvaluateOnNewDocument");
+  assert.equal(typeof POINTER_SCRIPT, "string");
+  assert.ok(POINTER_SCRIPT.includes("mousemove"));
+  assert.deepEqual(added.params, { source: POINTER_SCRIPT });
+  assert.equal(added.sessionId, "S");
+  // The pointer goes into the open page before the calls held back for it.
+  const evaluations = t.sent.filter((m) => m.method === "Runtime.evaluate");
+  assert.deepEqual(evaluations.map((m) => m.params.expression), [POINTER_SCRIPT, "history.back()"]);
+  assert.ok(evaluations.every((m) => m.sessionId === "S"));
 });
 
 test("every frame is reported with the page size and acknowledged", () => {

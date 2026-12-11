@@ -161,6 +161,7 @@ It opens `http` and `https` addresses only.
 
 The picture is a live view of the audience browser, scaled to fit.
 Mouse moves, clicks and the scroll wheel on the picture act at the matching place in the audience page.
+The audience browser shows a pointer where your mouse is, and that pointer is the one thing the cockpit adds to a page.
 With the picture focused, key presses go to the page as well.
 Keys with **`Alt`** that the cockpit uses for itself stay with the cockpit.
 A key pressed with **`Cmd`** stays with the cockpit's own browser and does not reach the audience browser.
@@ -250,7 +251,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 58
+ℹ pass 59
 ℹ fail 0
 ```
 
@@ -260,7 +261,7 @@ Expected output includes:
 - Google Chrome only for the audience browser. Chromium, Brave, Edge, Firefox and Safari are not supported.
 - One page. The cockpit closes every other window or tab that opens in the audience browser. That covers pop-ups, links that open a new window, and the new-tab window Chrome opens when you click its Dock icon.
 - The audience terminal cannot be in native full screen. macOS keeps a full-screen window in its own Space, and the audience browser cannot be raised over it. Use a normal or maximised window.
-- The macOS cursor does not move on the audience browser. The audience sees the effects of your mouse, such as hover and clicks, but no pointer.
+- The audience sees a pointer drawn by the page, not the macOS cursor. It stops at the edge of an embedded frame and does not move inside it.
 - Native dialogs are not mirrored: file pickers, print and `alert()`.
 - The clipboard between the cockpit and the audience browser, composed text input and audio do not work.
 - `--browser` has not been run on two displays by anyone yet.
