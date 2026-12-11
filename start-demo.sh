@@ -37,4 +37,5 @@ open "http://localhost:${HTTP_PORT}/"
 
 # 4. Clear and attach current Ghostty window as the clean audience-facing terminal
 tmux send-keys -t "$SESSION" "clear" C-m
-exec tmux attach-session -t "$SESSION"
+# No exec: the shell has to outlive tmux so the cleanup trap runs.
+tmux attach-session -t "$SESSION"
