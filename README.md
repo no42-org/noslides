@@ -6,6 +6,7 @@ The name is a nod to Kelsey Hightower's [nocode](https://github.com/kelseyhighto
 
 - **Audience screen:** a clean, full-size terminal.
 - **Your screen:** a cockpit page in the browser with the same live terminal, the demo steps and what to say at each one.
+- **Web steps:** with **`--browser`** the cockpit also shows a live picture of a second, audience-facing browser and drives it.
 
 ## Start a demo
 
@@ -26,11 +27,33 @@ Expected result:
 - The status pill in the cockpit header reads `Synced (Nerd Font Active)`.
 - Typing in either terminal shows up in both.
 
+### Start with an audience browser
+
+Run **`./start-demo.sh --browser`** when a step needs a web page.
+This needs Google Chrome in `/Applications`.
+A demo without web steps needs no Chrome and starts none.
+
+```sh
+./start-demo.sh --browser
+```
+
+On top of the result above:
+
+- A small Chrome window opens on a blank start page, without tabs and address bar. Move it to the projector once and size it as you like.
+- The cockpit shows a **Terminal | Browser** toggle in its header.
+- The cockpit runs in any browser, Chrome included. The script finds your cockpit browser by watching which app comes to the front after `open`.
+- The audience Chrome keeps its own profile in `~/Library/Application Support/noslides/chrome-profile`. Sign-ins made there survive between demos. It does not share the sign-ins of your normal Chrome.
+- If the audience Chrome of an earlier run is still open, the start fails with a message that says to quit it.
+- The script exits before it starts anything if Chrome is missing.
+
+Stopping the demo also closes the audience Chrome.
+
 Detach from tmux or exit its shell to stop the demo.
 The script then stops its background ttyd server.
 After a detach the tmux session `demo` keeps running until the next start replaces it.
 
 Tested on macOS.
+The audience browser has not been run on two displays yet.
 The script calls **`open`** to launch the browser, so on Linux change that line to `xdg-open`.
 
 ## Write a demo script
@@ -55,6 +78,21 @@ What you say while the command runs.
 Every paragraph line of the step is joined into one talk track.
 ````
 
+A step can open a web page in the audience browser.
+Put the address in a fenced block with the language `url`:
+
+````markdown
+## Live UI | Verify the dashboard
+
+```url
+http://localhost:3000/dashboard
+```
+
+> PAUSE 2s, click and scroll live
+
+Now we switch to the live dashboard.
+````
+
 | Element | Becomes | Required |
 | --- | --- | --- |
 | `# Heading` | Session title in the header | no, defaults to `Live Demo Cockpit` |
@@ -62,10 +100,12 @@ Every paragraph line of the step is joined into one talk track.
 | `## Topic \| Step title` | One step in the runbook | yes, at least one |
 | `## Step title` | A step with the topic `Step 01`, `Step 02` and so on | |
 | Fenced code block | The step's command | no |
+| Fenced code block with the language `url` | The step's web address. An address without `http://` or `https://` gets `http://` in front. A step may have both a URL and a command. | no |
 | `> Quote line` | The pause cue next to the talk track. The last one in a step wins. | no |
 | Any other text in a step | The talk track | no |
 
 A fenced code block above the first step is ignored.
+[`examples/demo.md`](examples/demo.md) has no web step, so the sample runs without Chrome.
 
 ## Load a demo script
 
@@ -82,6 +122,21 @@ The cockpit keeps the loaded script in the browser's local storage, so it surviv
 | Click a step | Jump to that step |
 | Click the clipboard icon in front of a command | Jump to that step and type its command into the terminal |
 
+With an audience browser, the header toggle and **`Alt`** + **`B`** switch the main pane between the terminal and the browser.
+The projector follows: the matching window comes to the front.
+After each switch the keyboard stays with the cockpit, so **`Alt`** + arrows keep working.
+
+| Step has | Moving to it shows |
+| --- | --- |
+| A URL | The browser, with the URL opened. The URL wins when the step has a command too. |
+| A command only | The terminal |
+| Neither | The view you were in |
+
+The clipboard icon always shows the terminal and does not open the step's URL again, so a page you worked in is not reloaded.
+A step with a URL shows the address on its card.
+Without an audience browser the card shows the address and nothing switches.
+The cockpit shows the terminal when it loads.
+
 Moving to a step copies its command to the clipboard.
 Paste it into the terminal when you are ready to run it, or let the clipboard icon do it.
 The clipboard icon types a one-line command key by key.
@@ -92,6 +147,20 @@ A command with several lines needs a shell with bracketed paste for that: zsh, f
 The bash 3.2 that ships with macOS runs every line but the last at once.
 The `$` in the runbook is decoration and is not sent.
 The step shown when the page loads is not copied until you select it.
+
+## Drive the audience browser
+
+In the browser view, a bar above the picture has back, reload and an address field.
+The field follows the audience browser's address.
+Press `Enter` to open what you typed.
+It opens `http` and `https` addresses only.
+
+The picture is a live view of the audience browser, scaled to fit.
+Mouse moves, clicks and the scroll wheel on the picture act at the matching place in the audience page.
+With the picture focused, key presses go to the page as well.
+Keys with **`Alt`** that the cockpit uses for itself stay with the cockpit.
+A key pressed with **`Cmd`** stays with the cockpit's own browser and does not reach the audience browser.
+If the audience browser closes, the picture stays in place and the cockpit says `Audience browser disconnected`.
 
 ## Keep time
 
@@ -135,13 +204,39 @@ Install it to skip the download where the browser allows it:
 brew install --cask font-jetbrains-mono-nerd-font
 ```
 
+With **`--browser`**, `start-demo.sh` also starts Google Chrome as a background child.
+Three more parts work together:
+
+| Part | Detail |
+| --- | --- |
+| Audience Chrome | Started with its own profile, a debugging port that Chrome picks, and `--disable-backgrounding-occluded-windows`. That flag keeps the picture live while the cockpit covers the audience window on a single display. |
+| Debugging connection | The cockpit page talks to Chrome's DevTools Protocol itself. The script puts the debugging address in the cockpit URL after a `#`, and a browser sends that part to no server. The page asks Chrome for a screencast and sends mouse and key events back. |
+| Two tmux keys | A web page cannot raise another app's window. So the cockpit sends two key sequences down its terminal connection. tmux catches them and runs `open -a` unseen, so nothing shows in the audience terminal. One key brings the audience terminal to the front and then the cockpit's browser. The other gives the keyboard back to the cockpit's browser. |
+
+To show the browser, the cockpit asks Chrome to bring the page to the front, then sends the key that gives the keyboard back.
+To show the terminal, it sends the key that raises the audience terminal.
+Both go through the same typist as typed commands, so they never land inside a command that is being typed.
+
+There is no bridge process between the cockpit and Chrome.
+The page needs only Chrome's own protocol and the terminal connection it already has.
+
 > **Warning:** The cockpit terminal is a writable shell with no password.
 > Three things protect it: ttyd listens on the loopback interface only, it answers only under the secret path in the cockpit URL, and it refuses connections from other web pages.
 > Do not share that URL, and do not change the binding on a shared network.
 
+> **Warning:** With **`--browser`**, Chrome opens a debugging port that can drive the audience browser, and that browser can hold your sign-ins.
+> The port listens on the loopback interface only, and that must stay.
+> Web pages cannot use it, because Chrome accepts only the cockpit's origin, `http://localhost:7681`.
+> Any local process on your Mac can use it, because the protocol has no password.
+> That is weaker than the terminal, which sits behind a secret path.
+> Do not run `--browser` on a Mac where you do not trust the other local processes.
+> The debugging address is part of the cockpit URL in your address bar.
+> Do not show or share that URL either.
+
 ## Run the tests
 
-The tests cover the Markdown parser, the timer and the terminal address, and need Node.js.
+The tests cover the Markdown parser including `url` blocks, the URL rule, the timer, the terminal address, the typing of commands, the choice of view for a step, the mapping from a point on the picture to a point in the page, the translation of key presses, and the audience browser module against a fake socket.
+They need Node.js.
 They are tested with Node.js 26.
 
 ```sh
@@ -151,9 +246,20 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 25
+ℹ pass 50
 ℹ fail 0
 ```
+
+## Limits
+
+- macOS only. The window raising uses `open -a` and `lsappinfo`.
+- Google Chrome only for the audience browser. Chromium, Brave, Edge, Firefox and Safari are not supported.
+- One page. Pop-ups and links that open a new window are not mirrored.
+- The audience terminal cannot be in native full screen. macOS keeps a full-screen window in its own Space, and the audience browser cannot be raised over it. Use a normal or maximised window.
+- The macOS cursor does not move on the audience browser. The audience sees the effects of your mouse, such as hover and clicks, but no pointer.
+- Native dialogs are not mirrored: file pickers, print and `alert()`.
+- The clipboard between the cockpit and the audience browser, composed text input and audio do not work.
+- `--browser` has not been run on two displays by anyone yet.
 
 ## Licence
 
