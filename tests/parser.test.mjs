@@ -247,3 +247,57 @@ test("a long command is typed in 3 seconds", () => {
 test("two runs of one command do not look the same", () => {
   assert.notDeepEqual(keystrokeDelays("ls -la", seededRandom(1)), keystrokeDelays("ls -la", seededRandom(2)));
 });
+
+/**
+ * Returns a typist on mock timers, the list its `send` appends to, and
+ * `elapse(ms)` to let time pass.
+ */
+function typistOnMockTimers(t) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sent = [];
+  // One tick does not fire a timer set during that tick, and the typist sets
+  // each key's timer when the key before it is sent. So time passes in steps.
+  const elapse = (ms) => {
+    for (let passed = 0; passed < ms; passed += 10) t.mock.timers.tick(10);
+  };
+  return { sent, elapse, typist: createTypist((data) => sent.push(data), seededRandom(1)) };
+}
+
+test("a command is typed one character at a time", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("ls 😀");
+  assert.deepEqual(sent, []);
+  elapse(3000);
+  assert.deepEqual(sent, ["l", "s", " ", "😀"]);
+});
+
+test("flushing sends the rest of the command at once", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("acme deploy -f config.yaml");
+  elapse(200);
+  const typed = sent.length;
+  assert.ok(typed > 0 && typed < 26);
+  typist.flush();
+  assert.equal(sent.length, typed + 1);
+  assert.equal(sent.join(""), "acme deploy -f config.yaml");
+  elapse(3000);
+  typist.flush();
+  assert.equal(sent.length, typed + 1);
+});
+
+test("a second command completes the first before it is typed", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("first");
+  typist.type("second");
+  assert.deepEqual(sent, ["first"]);
+  elapse(3000);
+  assert.equal(sent.join(""), "firstsecond");
+});
+
+test("an empty command sends nothing", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("");
+  typist.flush();
+  elapse(3000);
+  assert.deepEqual(sent, []);
+});

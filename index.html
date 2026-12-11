@@ -1081,7 +1081,42 @@
       return total > 3000 ? delays.map((delay) => delay * 3000 / total) : delays;
     }
 
-    function createTypist(send, random = Math.random) {}
+    /**
+     * Returns a typist that feeds text to `send` like a person at a keyboard.
+     * `type(text)` sends `text` one character per call, in the rhythm of
+     * keystrokeDelays. `flush()` sends what is left of it in one call, at once.
+     * Any new input finishes the typing in progress first: `type` flushes
+     * before it starts, and the caller flushes before it sends anything else.
+     * So text never arrives interleaved with other input.
+     */
+    function createTypist(send, random = Math.random) {
+      let chars = [];
+      let delays = [];
+      let timer;
+
+      function typeNext() {
+        if (chars.length === 0) return;
+        timer = setTimeout(() => {
+          send(chars.shift());
+          typeNext();
+        }, delays.shift());
+      }
+
+      function flush() {
+        clearTimeout(timer);
+        if (chars.length > 0) send(chars.join(""));
+        chars = [];
+      }
+
+      function type(text) {
+        flush();
+        chars = [...text];
+        delays = keystrokeDelays(text, random);
+        typeNext();
+      }
+
+      return { type, flush };
+    }
 
     // Wait for the font so xterm.js measures the right cell size. A failed font
     // download must not cost the terminal, so a rejection is ignored.
