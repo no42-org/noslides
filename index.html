@@ -6,6 +6,8 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
+  <!-- The page URL holds the secret ttyd path. Keep it out of requests to the CDNs. -->
+  <meta name="referrer" content="no-referrer" />
   <title>noslides</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -703,7 +705,9 @@
       return `${scheme}//${page.host}${page.pathname.replace(/\/$/, "")}/ws`;
     }
 
-    document.fonts.load('18px "StageNerdFont"').then(() => {
+    // Wait for the font so xterm.js measures the right cell size. A failed font
+    // download must not cost the terminal, so a rejection is ignored.
+    document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {
       const term = new Terminal({
         fontFamily: '"StageNerdFont", "JetBrains Mono", monospace',
         fontSize: 18,
