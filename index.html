@@ -525,7 +525,8 @@
         }
 
         if (inCodeBlock) {
-          codeLines.push(line);
+          // A code block before the first step belongs to no step.
+          if (current) codeLines.push(line);
           continue;
         }
 

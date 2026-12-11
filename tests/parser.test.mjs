@@ -12,11 +12,16 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 // The page is a single file with no build step, so the parser is cut out of
 // its inline script rather than imported.
 const page = read("index.html");
-const parserSource = page.slice(
-  page.indexOf("function parseDemoMarkdown("),
-  page.indexOf("function applyMarkdownText("),
-);
-const parseDemoMarkdown = new Function(`${parserSource}; return parseDemoMarkdown;`)();
+
+/** Returns the page's function `name`, whose source ends where `nextCode` begins. */
+function pageFunction(name, nextCode) {
+  const start = page.indexOf(`function ${name}(`);
+  const end = page.indexOf(nextCode, start);
+  assert.ok(start >= 0 && end > start, `${name} not found in index.html`);
+  return new Function(`${page.slice(start, end)}; return ${name};`)();
+}
+
+const parseDemoMarkdown = pageFunction("parseDemoMarkdown", "function applyMarkdownText(");
 
 const example = read("examples/demo.md");
 
@@ -49,10 +54,16 @@ test("keeps extra pipes in the step title", () => {
 });
 
 test("accepts CRLF line endings", () => {
-  assert.deepEqual(
-    parseDemoMarkdown(example.replaceAll("\n", "\r\n")),
-    parseDemoMarkdown(example),
-  );
+  const [step] = parseDemoMarkdown("## Deploy\r\n\r\n```bash\r\nmake build\r\nmake deploy\r\n```\r\n").steps;
+
+  assert.equal(step.title, "Deploy");
+  assert.equal(step.cmd, "make build\nmake deploy");
+});
+
+test("ignores a code block before the first step", () => {
+  const [step] = parseDemoMarkdown("# Title\n\n```bash\nrm -rf demo\n```\n\n## Deploy\n\n```bash\nls\n```\n").steps;
+
+  assert.equal(step.cmd, "ls");
 });
 
 test("fills in missing speaker notes", () => {
