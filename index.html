@@ -80,10 +80,16 @@
       border-top: 1px solid var(--slate-800);
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 6px;
+      justify-content: space-between;
+      padding: 0 22px;
       font-size: 11px;
       color: var(--slate-500);
+    }
+
+    .footer-credit {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .footer a {
@@ -602,9 +608,13 @@
   </section>
 
   <footer class="footer">
-    <span>Made with ❤️ in 🇪🇺</span>
-    <span>·</span>
-    <a href="https://ko-fi.com/indigo423" target="_blank" rel="noopener noreferrer">buy me a coffee</a>
+    <!-- Placeholder until the first release. The release process will write the version here. -->
+    <span>Version: dev</span>
+    <span class="footer-credit">
+      <span>Made with ❤️ in 🇪🇺</span>
+      <span>·</span>
+      <a href="https://ko-fi.com/indigo423" target="_blank" rel="noopener noreferrer">buy me a coffee</a>
+    </span>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
