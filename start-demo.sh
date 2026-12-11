@@ -40,11 +40,12 @@ look_at_front_app() {
 }
 
 # Exit 1 unless $2 is usable inside the tmux key bindings. $1 names the app.
+# $3, if given, tells the presenter what to do when the app cannot be told.
 # The path goes into a single-quoted tmux command. A quote would end it and
 # tmux run-shell expands #{...} formats.
 require_bundle_path() {
   case "$2" in
-    "") echo "Cannot tell which app is $1." >&2; exit 1 ;;
+    "") echo "Cannot tell which app is $1.${3:+ $3}" >&2; exit 1 ;;
     *"'"*|*"#"*) echo "The path of $1 has a character the tmux keys cannot carry: $2" >&2; exit 1 ;;
   esac
 }
@@ -135,7 +136,10 @@ if $BROWSER; then
     sleep 0.2
   done
   COCKPIT_APP="$FRONT_PATH"
-  require_bundle_path "the cockpit's browser" "$COCKPIT_APP"
+  # With Chrome as the default browser and no other Chrome running, macOS
+  # may open the cockpit in the audience Chrome.
+  require_bundle_path "the cockpit's browser" "$COCKPIT_APP" \
+    "If Google Chrome is your default browser, start it before the demo."
   bind_view_keys "open -a '$TERMINAL_APP' && open -a '$COCKPIT_APP'" "open -a '$COCKPIT_APP'"
 fi
 
