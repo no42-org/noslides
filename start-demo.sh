@@ -29,21 +29,23 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# Print the process id (pid) or the bundle path of the app in front.
-# Usage: front_app pid|bundlepath. Prints nothing when macOS has no value.
-front_app() {
-  case "$1" in
-    pid) lsappinfo info -only pid "$(lsappinfo front)" | sed -n 's/^ *pid = \([0-9][0-9]*\).*/\1/p' ;;
-    bundlepath) lsappinfo info -only bundlepath "$(lsappinfo front)" | sed -n 's/^ *bundle path="\(.*\)"$/\1/p' ;;
-  esac
+# Set FRONT_PID and FRONT_PATH (bundle path) from the app in front.
+# One query serves both, so they always describe the same app.
+# Either stays empty when macOS has no value.
+look_at_front_app() {
+  local info
+  info="$(lsappinfo info -only pid -only bundlepath "$(lsappinfo front)")"
+  FRONT_PID="$(sed -n 's/^ *pid = \([0-9][0-9]*\).*/\1/p' <<< "$info")"
+  FRONT_PATH="$(sed -n 's/^ *bundle path="\(.*\)"$/\1/p' <<< "$info")"
 }
 
 # Exit 1 unless $2 is usable inside the tmux key bindings. $1 names the app.
-# The path goes into a quoted tmux command, which cannot carry these characters.
+# The path goes into a single-quoted tmux command. A quote would end it and
+# tmux run-shell expands #{...} formats.
 require_bundle_path() {
   case "$2" in
     "") echo "Cannot tell which app is $1." >&2; exit 1 ;;
-    *"'"*|*"#"*|*"%"*) echo "The path of $1 has a character the tmux keys cannot carry: $2" >&2; exit 1 ;;
+    *"'"*|*"#"*) echo "The path of $1 has a character the tmux keys cannot carry: $2" >&2; exit 1 ;;
   esac
 }
 
@@ -54,8 +56,9 @@ if $BROWSER; then
     exit 1
   fi
   # Chrome takes the front when it starts, so note the audience terminal first.
-  TERMINAL_APP="$(front_app bundlepath)"
-  TERMINAL_PID="$(front_app pid)"
+  look_at_front_app
+  TERMINAL_APP="$FRONT_PATH"
+  TERMINAL_PID="$FRONT_PID"
   require_bundle_path "the audience terminal" "$TERMINAL_APP"
 
   CHROME_PROFILE="$HOME/Library/Application Support/noslides/chrome-profile"
@@ -76,7 +79,9 @@ if $BROWSER; then
   CHROME_DEBUG_PORT="$(sed -n 1p "$CHROME_PROFILE/DevToolsActivePort" 2>/dev/null || true)"
   CHROME_DEBUG_PATH="$(sed -n 2p "$CHROME_PROFILE/DevToolsActivePort" 2>/dev/null || true)"
   if [ -z "$CHROME_DEBUG_PORT" ] || [ -z "$CHROME_DEBUG_PATH" ]; then
-    echo "The audience Chrome did not report its debugging port." >&2
+    echo "The audience Chrome did not report its debugging port." \
+      "A leftover audience Chrome from an earlier run probably still uses the noslides profile." \
+      "Quit it, then start again." >&2
     exit 1
   fi
   COCKPIT_FRAGMENT="#browser=ws://127.0.0.1:${CHROME_DEBUG_PORT}${CHROME_DEBUG_PATH}"
@@ -102,13 +107,12 @@ if $BROWSER; then
   # The cockpit's browser comes to the front. The audience Chrome may share its
   # bundle path, so tell them apart by process id. Activation can take seconds.
   for _ in $(seq 25); do
-    FRONT_PID="$(front_app pid)"
+    look_at_front_app
     [ -n "$FRONT_PID" ] && [ "$FRONT_PID" != "$CHROME_PID" ] && [ "$FRONT_PID" != "$TERMINAL_PID" ] && break
-    FRONT_PID=""
+    FRONT_PATH=""
     sleep 0.2
   done
-  COCKPIT_APP=""
-  [ -z "$FRONT_PID" ] || COCKPIT_APP="$(front_app bundlepath)"
+  COCKPIT_APP="$FRONT_PATH"
   require_bundle_path "the cockpit's browser" "$COCKPIT_APP"
 
   # A web page cannot raise another app's window. The cockpit sends these two
