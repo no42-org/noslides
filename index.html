@@ -1114,11 +1114,16 @@
     /**
      * Puts `text` on the terminal's command line as a paste and gives the
      * terminal the keyboard. Nothing runs until the presenter presses Enter,
-     * as long as the shell supports bracketed paste, which zsh, bash and fish do.
+     * as long as the shell has bracketed paste on: zsh, fish, and bash from 5.1.
+     * Without it, every line but the last of a multi-line command runs at once.
      */
     function pasteIntoTerminal(text) {
       terminalReady.then((term) => {
         term.paste(text);
+        // zsh shows pasted text in reverse video until the next key. Step the
+        // cursor left and back, as the arrow keys would, to end that at once.
+        const arrow = term.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b[";
+        term.input(`${arrow}D${arrow}C`);
         term.focus();
       });
     }
