@@ -1356,17 +1356,17 @@
      * Returns a JavaScript expression that shows the pointer of
      * `POINTER_SCRIPT` at (`x`, `y`) in page CSS pixels, or null when either
      * is not a finite number. The expression does nothing in a page where
-     * the script has not run.
+     * the script has not run, and it evaluates to undefined.
      */
     function pointerExpression(x, y) {
       // The values come from the cockpit's mouse events, but the expression
-      // runs in the audience page, so it must never carry anything else. A
-      // finite number turns into a plain numeric literal, so no caller value
-      // can add code.
-      x = Number(x);
-      y = Number(y);
+      // runs in the audience page, so it must never carry anything else.
+      // Only a value of type number passes, and a finite number turns into a
+      // plain numeric literal, so no caller value can add code.
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-      return `window.__noslidesPointer?.(${x}, ${y})`;
+      // `void` keeps a page that replaced the function from sending its
+      // return value back to the cockpit on every move.
+      return `void (window.__noslidesPointer?.(${x}, ${y}))`;
     }
 
     /**

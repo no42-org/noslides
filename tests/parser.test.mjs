@@ -519,11 +519,11 @@ test("only the two coordinates vary in the pointer's expression", () => {
   const a = expression({ type: "mouseMoved", x: 300, y: 200 });
   const b = expression({ type: "mousePressed", x: 7, y: 9, button: "right", clickCount: 2, modifiers: 8 });
   assert.equal(a.replace("300", "X").replace("200", "Y"), b.replace("7", "X").replace("9", "Y"));
-  assert.equal(expression({ type: "mouseMoved", x: "300", y: 200 }), a);
+  assert.equal(a, "void (window.__noslidesPointer?.(300, 200))");
 });
 
-test("a mouse event without a finite point places no pointer", () => {
-  for (const x of [NaN, Infinity, "1); alert(1", undefined]) {
+test("a mouse event without a finite number for its point places no pointer", () => {
+  for (const x of [NaN, Infinity, "1); alert(1", "300", "", null, true, [], Symbol("x"), undefined]) {
     assert.deepEqual(methods(mouseMessages({ type: "mouseMoved", x, y: 200 })), ["Input.dispatchMouseEvent"], String(x));
   }
 });
