@@ -42,6 +42,7 @@
       --indigo-300: #a5b4fc;
       --emerald-400: #34d399;
       --amber-300: #fcd34d;
+      --red-400: #f87171;
       --sky-300: #7dd3fc;
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
       --font-mono: 'StageNerdFont', 'JetBrains Mono', monospace;
@@ -217,11 +218,98 @@
       grid-area: runbook;
       background: var(--cockpit-900);
       padding: 18px 20px;
-      overflow-y: auto;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
+
+    /* TALK TIMER ROW */
+    .timer-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--cockpit-850);
+      border: 1px solid var(--slate-800);
+    }
+
+    .timer-length,
+    .timer-custom,
+    .timer-reset {
+      height: 32px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--cockpit-800);
+      color: var(--slate-300);
+      border: 1px solid var(--slate-700);
+    }
+
+    .timer-length { padding: 0 6px; cursor: pointer; }
+    .timer-custom { width: 58px; padding: 0 6px; }
+
+    .timer-display {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: var(--cockpit-950);
+      border: 1px solid var(--slate-800);
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    .timer-time {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--slate-400);
+    }
+
+    .timer-display[data-tone="warning"] { color: var(--amber-300); border-color: rgba(252, 211, 77, 0.4); }
+    .timer-display[data-tone="over"] { color: var(--red-400); border-color: rgba(248, 113, 113, 0.5); }
+    .timer-display[data-tone="over"] .timer-label { color: var(--red-400); }
+
+    .timer-action {
+      height: 32px;
+      min-width: 64px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--indigo-500);
+      color: #ffffff;
+      border: 1px solid var(--indigo-400);
+      cursor: pointer;
+    }
+
+    .timer-action:hover { background: var(--indigo-400); }
+
+    .timer-reset {
+      width: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .timer-length:hover,
+    .timer-reset:hover { color: #ffffff; border-color: var(--indigo-400); }
 
     .runbook-header {
       font-size: 11px;
@@ -250,6 +338,9 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
     }
 
     .step-card {
@@ -278,6 +369,7 @@
     }
 
     .step-connector {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -445,6 +537,20 @@
   </section>
 
   <aside class="runbook-zone">
+    <div class="timer-row">
+      <select class="timer-length" id="timerLength" title="Talk length"></select>
+      <input class="timer-custom" id="timerCustom" type="text" inputmode="numeric" maxlength="3" title="Talk length in minutes, 1 to 999" hidden />
+      <button class="timer-display" id="timerDisplay" title="Click to toggle Remaining vs Elapsed">
+        <span class="timer-time" id="timerTime"></span>
+        <span class="timer-label" id="timerLabel"></span>
+      </button>
+      <button class="timer-action" id="timerAction"></button>
+      <button class="timer-reset" id="timerReset" title="Reset timer" aria-label="Reset timer">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0011.9 2.5L20 15M4 9l2.6-2.5A7 7 0 0118.5 9" />
+        </svg>
+      </button>
+    </div>
     <div class="runbook-header">
       <span>Demo Runbook</span>
       <span class="step-counter-badge" id="stepCounter">1 / 4</span>
@@ -494,8 +600,11 @@
     const sessionTitleEl = document.getElementById("sessionTitle");
 
     /**
-     * Parses Markdown format:
+     * Parses a demo script into { title, steps, minutes }.
+     * `minutes` is the talk length, or null when the script names none.
+     *
      * # Session Title
+     * Duration: 30m
      * ## Topic | Step Title
      * ```bash
      * command
@@ -506,6 +615,7 @@
     function parseDemoMarkdown(mdText) {
       const lines = mdText.replace(/\r\n/g, "\n").split("\n");
       let parsedTitle = "Live Demo Cockpit";
+      let parsedMinutes = null;
       const parsedSteps = [];
       let current = null;
       let inCodeBlock = false;
@@ -555,7 +665,12 @@
           continue;
         }
 
-        if (!current) continue;
+        if (!current) {
+          // "Duration: 30m" above the first step is the talk length.
+          const duration = trimmed.match(/^Duration:\s*(\d+)\s*m?$/i);
+          if (duration && Number(duration[1]) > 0) parsedMinutes = Number(duration[1]);
+          continue;
+        }
 
         if (trimmed.startsWith(">")) {
           current.pause = trimmed.replace(/^>\s*/, "").trim();
@@ -568,7 +683,7 @@
       }
 
       finalizeStep();
-      return { title: parsedTitle, steps: parsedSteps };
+      return { title: parsedTitle, steps: parsedSteps, minutes: parsedMinutes };
     }
 
     function applyMarkdownText(mdText) {
@@ -578,6 +693,7 @@
         return;
       }
       sessionTitle = parsed.title;
+      setTimerMinutes(parsed.minutes);
       steps = parsed.steps;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: sessionTitle, steps }));
       setActiveStep(0, true);
@@ -636,6 +752,167 @@
       }
       stepCounter.textContent = `${activeIdx + 1} /${steps.length}`;
     }
+
+    // TALK TIMER
+    // A timer is { minutes, startedAt, elapsedBeforeMs, mode }: the talk length,
+    // the clock time in ms it was last started at (null while stopped), the ms
+    // run before that start, and "left" or "elapsed" for what the display shows.
+    // Everything is computed from the clock, so a throttled tab loses no time.
+
+    /** The talk length `value` as whole minutes from 1 to 999, or null when it is not one. */
+    function timerMinutes(value) {
+      const minutes = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+      return Number.isInteger(minutes) && minutes >= 1 && minutes <= 999 ? minutes : null;
+    }
+
+    /** The timer to start with: `stored` when it is a complete timer, else a fresh 30 minute one. */
+    function restoredTimer(stored) {
+      const isTimer =
+        stored !== null &&
+        typeof stored === "object" &&
+        timerMinutes(stored.minutes) === stored.minutes &&
+        (stored.startedAt === null || Number.isFinite(stored.startedAt)) &&
+        Number.isFinite(stored.elapsedBeforeMs) &&
+        (stored.mode === "left" || stored.mode === "elapsed");
+      return isTimer ? stored : { minutes: 30, startedAt: null, elapsedBeforeMs: 0, mode: "left" };
+    }
+
+    /** Milliseconds the talk has run at clock time `now`, pauses excluded. Never negative. */
+    function timerElapsedMs(timer, now) {
+      // The clock can be set back while the timer runs.
+      return Math.max(0, timer.elapsedBeforeMs + (timer.startedAt === null ? 0 : now - timer.startedAt));
+    }
+
+    /** The timer after its Start/Pause/Resume button is pressed at `now`. */
+    function timerToggled(timer, now) {
+      return timer.startedAt === null
+        ? { ...timer, startedAt: now }
+        : { ...timer, startedAt: null, elapsedBeforeMs: timerElapsedMs(timer, now) };
+    }
+
+    /**
+     * What the timer row shows at `now`:
+     *   time    "MM:SS", or "+MM:SS" for overtime. Minutes run past 59.
+     *   label   "LEFT", "OVER" or "ELAPSED"
+     *   tone    "normal", "warning" in the last two minutes, "over" from zero on
+     *   action  the button's next action: "Start", "Pause" or "Resume"
+     */
+    function timerView(timer, now) {
+      const elapsedMs = timerElapsedMs(timer, now);
+      const remainingMs = timer.minutes * 60000 - elapsedMs;
+      const isOver = remainingMs <= 0;
+      const clock = (seconds) =>
+        `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+      let time, label;
+      if (timer.mode === "elapsed") {
+        time = clock(Math.floor(elapsedMs / 1000));
+        label = "ELAPSED";
+      } else if (isOver) {
+        time = `+${clock(Math.floor(-remainingMs / 1000))}`;
+        label = "OVER";
+      } else {
+        // Round up, so a fresh 30 minute timer reads 30:00 and not 29:59.
+        time = clock(Math.ceil(remainingMs / 1000));
+        label = "LEFT";
+      }
+
+      return {
+        time,
+        label,
+        tone: isOver ? "over" : remainingMs <= 120000 ? "warning" : "normal",
+        action: timer.startedAt !== null ? "Pause" : elapsedMs > 0 ? "Resume" : "Start",
+      };
+    }
+
+    const TIMER_KEY = "noslides_timer_v1";
+    const TIMER_LENGTHS = [5, 10, 15, 20, 30, 45, 60];
+    const timerLength = document.getElementById("timerLength");
+    const timerCustom = document.getElementById("timerCustom");
+    const timerDisplay = document.getElementById("timerDisplay");
+
+    let storedTimer = null;
+    try {
+      storedTimer = JSON.parse(localStorage.getItem(TIMER_KEY));
+    } catch (e) {}
+    let timer = restoredTimer(storedTimer);
+
+    /** Makes `next` the timer: stores it, so it survives a reload, and shows it. */
+    function setTimer(next) {
+      timer = next;
+      localStorage.setItem(TIMER_KEY, JSON.stringify(timer));
+      renderTimerLength();
+      renderTimerClock();
+    }
+
+    /**
+     * Sets the talk length from a selector entry, the custom field or a script.
+     * A new length resets the timer to it, stopped. The current length, or a
+     * `value` that is no talk length, leaves the timer as it is.
+     */
+    function setTimerMinutes(value) {
+      const minutes = timerMinutes(value);
+      if (minutes === null || minutes === timer.minutes) renderTimerLength();
+      else setTimer({ ...timer, minutes, startedAt: null, elapsedBeforeMs: 0 });
+    }
+
+    /** Gives the keyboard back to the terminal, so the next key is not a timer control. */
+    function focusTerminal() {
+      document.querySelector("#terminal textarea")?.focus();
+    }
+
+    // A length outside the fixed list, typed or from a script, shows as Custom.
+    function renderTimerLength() {
+      const isFixed = TIMER_LENGTHS.includes(timer.minutes);
+      timerLength.value = isFixed ? String(timer.minutes) : "custom";
+      timerCustom.hidden = isFixed;
+      timerCustom.value = timer.minutes;
+    }
+
+    function renderTimerClock() {
+      const view = timerView(timer, Date.now());
+      document.getElementById("timerTime").textContent = view.time;
+      document.getElementById("timerLabel").textContent = view.label;
+      document.getElementById("timerAction").textContent = view.action;
+      timerDisplay.dataset.tone = view.tone;
+    }
+
+    for (const minutes of TIMER_LENGTHS) timerLength.add(new Option(`${minutes} min`, minutes));
+    timerLength.add(new Option("Custom", "custom"));
+
+    timerLength.addEventListener("change", () => {
+      if (timerLength.value === "custom") {
+        // Only reveal the field. The length changes once a number is entered.
+        timerCustom.hidden = false;
+        timerCustom.focus();
+        timerCustom.select();
+      } else {
+        setTimerMinutes(timerLength.value);
+        focusTerminal();
+      }
+    });
+
+    timerCustom.addEventListener("change", () => {
+      setTimerMinutes(timerCustom.value);
+      focusTerminal();
+    });
+
+    timerDisplay.addEventListener("click", () => {
+      setTimer({ ...timer, mode: timer.mode === "left" ? "elapsed" : "left" });
+      focusTerminal();
+    });
+    document.getElementById("timerAction").addEventListener("click", () => {
+      setTimer(timerToggled(timer, Date.now()));
+      focusTerminal();
+    });
+    document.getElementById("timerReset").addEventListener("click", () => {
+      setTimer({ ...timer, startedAt: null, elapsedBeforeMs: 0 });
+      focusTerminal();
+    });
+
+    renderTimerLength();
+    renderTimerClock();
+    setInterval(renderTimerClock, 250);
 
     // Drag-and-Drop & File Picker Wiring
     const dropOverlay = document.getElementById("dropOverlay");

@@ -41,6 +41,8 @@ A demo script is one Markdown file.
 ````markdown
 # Title shown in the cockpit header
 
+Duration: 30m
+
 ## Topic | Step title
 
 ```bash
@@ -56,6 +58,7 @@ Every paragraph line of the step is joined into one talk track.
 | Element | Becomes | Required |
 | --- | --- | --- |
 | `# Heading` | Session title in the header | no, defaults to `Live Demo Cockpit` |
+| `Duration: 30m` above the first step | The talk length for the timer, in whole minutes from 1 to 999. The `m` is optional. | no |
 | `## Topic \| Step title` | One step in the runbook | yes, at least one |
 | `## Step title` | A step with the topic `Step 01`, `Step 02` and so on | |
 | Fenced code block | The step's command | no |
@@ -81,6 +84,27 @@ The cockpit keeps the loaded script in the browser's local storage, so it surviv
 Moving to a step copies its command to the clipboard.
 Paste it into the terminal when you are ready to run it.
 The step shown when the page loads is not copied until you select it.
+
+## Keep time
+
+The timer sits above the runbook.
+
+| Control | Action |
+| --- | --- |
+| Length selector | Sets the talk length: 5, 10, 15, 20, 30, 45 or 60 minutes. **Custom** shows a field for 1 to 999 minutes. Changing the length resets the timer. |
+| Time display | Click to switch between time left and time elapsed. |
+| **Start** / **Pause** / **Resume** | Starts and stops the clock. |
+| Reset button | Returns to the full length, stopped. |
+
+The display turns amber for the last two minutes.
+At zero it turns red and counts the overtime, for example `+01:12 OVER`.
+With time elapsed showing, it stays on the elapsed time and turns red.
+
+A demo script with a `Duration:` line sets the length when you load it.
+Loading a script with the length already set leaves a running timer alone.
+The timer survives a page reload, also while it runs.
+
+After each click on a timer control the keyboard goes back to the terminal.
 
 ## How it works
 
@@ -109,7 +133,7 @@ brew install --cask font-jetbrains-mono-nerd-font
 
 ## Run the tests
 
-The tests cover the Markdown parser and the terminal address, and need Node.js.
+The tests cover the Markdown parser, the timer and the terminal address, and need Node.js.
 They are tested with Node.js 26.
 
 ```sh
@@ -119,7 +143,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 10
+ℹ pass 25
 ℹ fail 0
 ```
 
