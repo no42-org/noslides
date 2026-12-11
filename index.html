@@ -169,6 +169,32 @@
       border-color: var(--indigo-400);
     }
 
+    .stage-toggle {
+      display: inline-flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--cockpit-800);
+      border: 1px solid var(--slate-700);
+    }
+
+    .stage-toggle[hidden] { display: none; }
+
+    .stage-btn {
+      padding: 2px 10px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: none;
+      color: var(--slate-400);
+      border: none;
+      cursor: pointer;
+    }
+
+    .stage-btn:hover { color: #ffffff; }
+    .stage-btn.active { background: var(--indigo-500); color: #ffffff; }
+
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -239,9 +265,59 @@
       border-bottom: 1px solid var(--slate-800);
       padding: 14px 18px;
       overflow: hidden;
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     }
 
+    /* Both views share one cell. The hidden one keeps its size, so xterm.js
+       needs no refit when it comes back. */
+    #terminal, .browser-view { grid-area: 1 / 1; }
+    .terminal-zone[data-stage="terminal"] .browser-view,
+    .terminal-zone[data-stage="browser"] #terminal { visibility: hidden; }
+
     #terminal { width: 100%; height: 100%; }
+
+    .browser-view {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .browser-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .browser-address { flex: 1; padding: 0 10px; }
+    .browser-address:focus { outline: none; border-color: var(--indigo-400); }
+
+    /* The canvas keeps the page's aspect ratio when scaled down, so the
+       picture fills it with no letterbox. */
+    .browser-picture {
+      flex: 1;
+      /* Without this a tall picture holds the box at its full height and is cut off. */
+      min-height: 0;
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--slate-400);
+    }
+
+    #browserPicture {
+      max-width: 100%;
+      max-height: 100%;
+      outline: none;
+    }
+
+    /* After a disconnect the message covers the picture, which stays as the
+       keyboard's target. */
+    #browserPicture, .browser-gone { grid-area: 1 / 1; }
+    #browserPicture.gone { opacity: 0; }
+    .browser-gone { pointer-events: none; }
 
     /* RIGHT COLUMN: 28% WIDTH RUNBOOK */
     .runbook-zone {
@@ -268,7 +344,9 @@
 
     .timer-length,
     .timer-custom,
-    .timer-reset {
+    .timer-reset,
+    .browser-btn,
+    .browser-address {
       height: 32px;
       border-radius: 8px;
       font-family: var(--font-mono);
@@ -338,7 +416,8 @@
 
     .timer-action:hover { background: var(--indigo-400); }
 
-    .timer-reset {
+    .timer-reset,
+    .browser-btn {
       width: 32px;
       display: inline-flex;
       align-items: center;
@@ -347,7 +426,8 @@
     }
 
     .timer-length:hover,
-    .timer-reset:hover { color: #ffffff; border-color: var(--indigo-400); }
+    .timer-reset:hover,
+    .browser-btn:hover { color: #ffffff; border-color: var(--indigo-400); }
 
     .runbook-header {
       font-size: 11px;
@@ -466,6 +546,8 @@
       align-items: flex-start;
       gap: 8px;
     }
+
+    .url-box + .cmd-box { margin-top: 6px; }
 
     .cmd-paste {
       flex-shrink: 0;
@@ -586,6 +668,10 @@
       <span class="brand-title" id="sessionTitle">Live Demo Cockpit</span>
     </div>
     <div class="header-actions">
+      <div class="stage-toggle" id="stageToggle" hidden>
+        <button class="stage-btn active" data-stage="terminal">Terminal</button>
+        <button class="stage-btn" data-stage="browser">Browser</button>
+      </div>
       <input type="file" id="mdFileInput" accept=".md,.markdown,.txt" style="display:none" />
       <button class="load-md-btn" id="loadMdBtn" title="Or drag and drop any .md file onto the window">
         <span>Load .md</span>
@@ -597,8 +683,27 @@
     </div>
   </header>
 
-  <section class="terminal-zone">
+  <section class="terminal-zone" id="terminalZone" data-stage="terminal">
     <div id="terminal"></div>
+    <div class="browser-view">
+      <div class="browser-bar">
+        <button class="browser-btn" id="browserBack" title="Back" aria-label="Back">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <button class="browser-btn" id="browserReload" title="Reload" aria-label="Reload">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0011.9 2.5L20 15M4 9l2.6-2.5A7 7 0 0118.5 9" />
+          </svg>
+        </button>
+        <input class="browser-address" id="browserAddress" type="text" spellcheck="false" title="Address to open in the audience browser" />
+      </div>
+      <div class="browser-picture">
+        <canvas id="browserPicture" tabindex="0"></canvas>
+        <div class="browser-gone" id="browserGone" hidden>Audience browser disconnected</div>
+      </div>
+    </div>
   </section>
 
   <aside class="runbook-zone">
@@ -629,7 +734,7 @@
         <span class="talk-badge">Talk Track</span>
         <span class="pause-badge" id="pauseCue"></span>
       </div>
-      <div class="notes-hint">Drop <code>.md</code> anywhere • Navigate: <kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></div>
+      <div class="notes-hint" id="notesHint">Drop <code>.md</code> anywhere • Navigate: <kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></div>
     </div>
     <div class="spoken-script" id="spokenScript"></div>
   </section>
@@ -675,6 +780,17 @@
     const sessionTitleEl = document.getElementById("sessionTitle");
 
     /**
+     * Returns the address to open for what a presenter wrote: trimmed, with
+     * `http://` in front unless it already starts with http:// or https://
+     * (any letter case). Blank text gives "".
+     */
+    function webAddress(text) {
+      const trimmed = text.trim();
+      if (trimmed === "") return "";
+      return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+    }
+
+    /**
      * Parses a demo script into { title, steps, minutes }.
      * `minutes` is the talk length, or null when the script names none.
      *
@@ -683,6 +799,9 @@
      * ## Topic | Step Title
      * ```bash
      * command
+     * ```
+     * ```url
+     * address to show in the browser
      * ```
      * > Pause cue
      * Spoken script paragraph(s)
@@ -695,15 +814,19 @@
       let current = null;
       let inCodeBlock = false;
       let codeLines = [];
+      let urlLines = [];
+      let inUrlBlock = false;
       let noteLines = [];
 
       function finalizeStep() {
         if (!current) return;
         current.cmd = codeLines.join("\n").trim();
+        current.url = webAddress(urlLines.find((l) => l.trim() !== "") ?? "");
         current.notes = noteLines.join(" ").trim() || "(No speaker notes for this step)";
         parsedSteps.push(current);
         current = null;
         codeLines = [];
+        urlLines = [];
         noteLines = [];
       }
 
@@ -711,13 +834,14 @@
         const trimmed = line.trim();
 
         if (trimmed.startsWith("```")) {
+          if (!inCodeBlock) inUrlBlock = trimmed.slice(3).trim().toLowerCase() === "url";
           inCodeBlock = !inCodeBlock;
           continue;
         }
 
         if (inCodeBlock) {
           // A code block before the first step belongs to no step.
-          if (current) codeLines.push(line);
+          if (current) (inUrlBlock ? urlLines : codeLines).push(line);
           continue;
         }
 
@@ -734,6 +858,7 @@
             topic: parts.length > 1 ? parts[0] : `Step ${String(parsedSteps.length + 1).padStart(2, "0")}`,
             title: parts.length > 1 ? parts.slice(1).join(" | ") : parts[0],
             cmd: "",
+            url: "",
             pause: "",
             notes: ""
           };
@@ -771,7 +896,7 @@
       setTimerMinutes(parsed.minutes);
       steps = parsed.steps;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: sessionTitle, steps }));
-      setActiveStep(0, true);
+      presentStep(0);
     }
 
     function setActiveStep(idx, copyCmd = true) {
@@ -802,13 +927,15 @@
             <div class="step-title">${escapeHtml(s.title)}</div>
             <div class="step-tag">${escapeHtml(s.topic)}</div>
           </div>
+          ${s.url ? `<div class="cmd-box url-box"><span>${escapeHtml(s.url)}</span></div>` : ""}
           ${s.cmd ? `<div class="cmd-box">${PASTE_BUTTON}<span>$ ${escapeHtml(s.cmd)}</span></div>` : ""}
         `;
-        div.onclick = () => setActiveStep(i, true);
+        div.onclick = () => presentStep(i);
         // The "$ " is decoration. The command goes to the terminal without it.
         div.querySelector(".cmd-paste")?.addEventListener("click", (e) => {
           e.stopPropagation();
           setActiveStep(i, true);
+          if (audience) showStage("terminal");
           putOnCommandLine(s.cmd);
         });
         stepList.appendChild(div);
@@ -1042,18 +1169,45 @@
       mdFileInput.value = "";
     });
 
-    // Keyboard navigation (capture phase so xterm.js doesn't swallow Alt + Arrows)
+    /**
+     * Presents the step `delta` steps away from the active one. Past either
+     * end of the runbook the active step stays: its command is copied again
+     * and its card scrolled into view, but its URL is not opened again.
+     */
+    function presentStepBy(delta) {
+      const idx = Math.min(steps.length - 1, Math.max(0, activeIdx + delta));
+      if (idx === activeIdx) setActiveStep(idx, true);
+      else presentStep(idx);
+    }
+
+    // Keyboard navigation (capture phase so xterm.js doesn't swallow Alt + Arrows).
+    // With an audience browser the cockpit keeps both halves of its key
+    // combinations: the keyup of a key whose keydown it kept goes nowhere else
+    // either, so the audience page never sees half a key press.
+    const keptKeys = new Set(); // `code` of each key held down whose keydown the cockpit kept
     window.addEventListener("keydown", (e) => {
       if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowRight")) {
-        e.preventDefault();
-        e.stopPropagation();
-        setActiveStep(Math.min(steps.length - 1, activeIdx + 1), true);
+        presentStepBy(1);
       } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowLeft")) {
-        e.preventDefault();
-        e.stopPropagation();
-        setActiveStep(Math.max(0, activeIdx - 1), true);
+        presentStepBy(-1);
+      } else if (audience && e.altKey && e.code === "KeyB") {
+        // By code, because Option+B types "∫" on macOS.
+        showStage(stage === "terminal" ? "browser" : "terminal");
+      } else {
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      if (audience) keptKeys.add(e.code);
     }, true);
+    window.addEventListener("keyup", (e) => {
+      if (!keptKeys.delete(e.code)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    // A key released while another window is in front sends no keyup here.
+    // Raising the audience window does exactly that.
+    window.addEventListener("blur", () => keptKeys.clear());
 
     /**
      * Returns the WebSocket URL of the ttyd server that served this page.
@@ -1120,6 +1274,177 @@
       }
 
       return { type, send };
+    }
+
+    /**
+     * Returns the stage ("terminal" or "browser") to show for `step`, given
+     * the `current` one. A step with a URL shows the browser, one with only a
+     * command the terminal, and one with neither leaves `current` alone.
+     */
+    function stageForStep(step, current) {
+      if (step.url) return "browser";
+      return step.cmd ? "terminal" : current;
+    }
+
+    /**
+     * Returns the point in the page, in CSS pixels, under the pointer at
+     * (`clientX`, `clientY`) on the picture. `picture` is the picture
+     * element's bounding rectangle and `page` the page's size in CSS pixels.
+     * The picture has no letterbox, so the mapping is linear.
+     */
+    function pagePoint(clientX, clientY, picture, page) {
+      return {
+        x: ((clientX - picture.left) / picture.width) * page.width,
+        y: ((clientY - picture.top) / picture.height) * page.height,
+      };
+    }
+
+    /**
+     * Returns the modifier keys held during DOM event `e` as the `modifiers`
+     * bit field that the protocol's input events take.
+     */
+    function protocolModifiers(e) {
+      // Protocol modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8.
+      return (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+    }
+
+    /**
+     * Returns the `Input.dispatchKeyEvent` parameters for a DOM `keydown` or
+     * `keyup` event `e`, or null for a key the cockpit's own browser must
+     * keep: any key with Cmd held.
+     */
+    function protocolKey(e) {
+      if (e.metaKey) return null;
+      const params = { key: e.key, code: e.code, windowsVirtualKeyCode: e.keyCode, modifiers: protocolModifiers(e) };
+      if (e.type === "keyup") return { type: "keyUp", ...params };
+      const text = e.key === "Enter" ? "\r" : e.key.length === 1 && !e.ctrlKey ? e.key : "";
+      return text
+        ? { type: "keyDown", ...params, text }
+        : { type: "rawKeyDown", ...params };
+    }
+
+    /**
+     * Drives the audience Chrome over `socket`, a WebSocket to its
+     * browser-level debugging address, and returns
+     * `{ open(url), back(), reload(), mouse(params), key(params), raise() }`.
+     * `onFrame(jpegBase64, { width, height })` gets each new picture of the
+     * page and the page's size in CSS pixels. `onAddress(url)` gets the
+     * page's address, first on attach and then on every top-level navigation.
+     * A page that is not on the web, like the empty start page, has the
+     * address "".
+     * The audience browser shows one page. The module closes every other
+     * window or tab that opens in it, whoever opened it.
+     * `onGone()` runs once when the page is lost: the connection closed,
+     * the page's window was closed or the page crashed, or Chrome had no
+     * page to attach to.
+     * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
+     * page CSS pixels. `key` takes the result of `protocolKey`.
+     * Every method may be called at any time. Calls made before the module
+     * has attached to the page are sent once it has. Calls after the page
+     * is lost do nothing. `raise()` brings the audience window to the front
+     * and resolves when Chrome has answered, or at once when the page is
+     * lost.
+     * This is the only code that knows protocol method names. It sets the
+     * socket's `onopen`, `onmessage` and `onclose`.
+     */
+    function createAudienceBrowser(socket, { onFrame, onAddress, onGone }) {
+      let lastId = 0;
+      let pageId = null; // target id of the audience page
+      let sessionId = null;
+      let lost = false;
+      const answers = new Map(); // message id -> callback for Chrome's answer
+      const waiting = []; // sends held back until the page is attached
+      const reportAddress = (url) => onAddress(/^https?:/.test(url) ? url : "");
+      const unanswered = new Set(); // resolvers of command promises, released when the page is lost
+
+      function send(method, params, session, onAnswer = () => {}) {
+        const id = ++lastId;
+        const message = { id, method, params };
+        if (session) message.sessionId = session;
+        answers.set(id, onAnswer);
+        socket.send(JSON.stringify(message));
+      }
+
+      // Sends `method` on the page's session, or holds it until there is one.
+      // Returns a promise for Chrome's answer, empty once the page is lost.
+      function command(method, params = {}) {
+        if (lost) return Promise.resolve();
+        return new Promise((resolve) => {
+          const done = (answer) => {
+            unanswered.delete(done);
+            resolve(answer);
+          };
+          unanswered.add(done);
+          if (sessionId) send(method, params, sessionId, done);
+          else waiting.push(() => send(method, params, sessionId, done));
+        });
+      }
+
+      // The one way the page is lost. Chrome may keep running and the socket
+      // open without the page, so a closed socket is only one of the causes.
+      function loseThePage() {
+        if (lost) return;
+        lost = true;
+        unanswered.forEach((resolve) => resolve());
+        onGone();
+      }
+
+      function attach() {
+        send("Target.getTargets", {}, null, ({ result }) => {
+          // Chrome lists its own new-tab window before the audience page.
+          const pages = result?.targetInfos.filter((info) => info.type === "page") ?? [];
+          const target = pages.find((info) => !info.url.startsWith("chrome://")) ?? pages[0];
+          if (!target) return loseThePage();
+          pageId = target.targetId;
+          send("Target.attachToTarget", { targetId: target.targetId, flatten: true }, null, (attached) => {
+            if (!attached.result) return loseThePage();
+            sessionId = attached.result.sessionId;
+            reportAddress(target.url);
+            send("Page.enable", {}, sessionId);
+            send("Page.startScreencast", { format: "jpeg", quality: 80 }, sessionId);
+            // Chrome now reports every target, those already open included.
+            send("Target.setDiscoverTargets", { discover: true });
+            waiting.splice(0).forEach((run) => run());
+          });
+        });
+      }
+
+      socket.onopen = attach;
+      socket.onmessage = (event) => {
+        if (lost) return;
+        const message = JSON.parse(event.data);
+        if (message.id) {
+          answers.get(message.id)?.(message);
+          answers.delete(message.id);
+        } else if (message.method === "Page.screencastFrame") {
+          const { data, sessionId: frameId, metadata } = message.params;
+          onFrame(data, { width: metadata.deviceWidth, height: metadata.deviceHeight });
+          command("Page.screencastFrameAck", { sessionId: frameId });
+        } else if (message.method === "Page.frameNavigated" && !message.params.frame.parentId) {
+          reportAddress(message.params.frame.url);
+        } else if (message.method === "Target.targetCreated") {
+          // macOS makes Chrome open a new-tab window when its Dock icon is
+          // clicked, because the audience window is an app window. Pages
+          // open more with links and popups. The cockpit cannot show any.
+          const { type, targetId } = message.params.targetInfo;
+          if (type === "page" && targetId !== pageId) send("Target.closeTarget", { targetId });
+        } else if (
+          (message.method === "Target.detachedFromTarget" && message.params.sessionId === sessionId)
+          || (message.method === "Inspector.targetCrashed" && message.sessionId === sessionId)
+        ) {
+          loseThePage();
+        }
+      };
+      socket.onclose = loseThePage;
+
+      return {
+        open: (url) => void command("Page.navigate", { url }),
+        back: () => void command("Runtime.evaluate", { expression: "history.back()" }),
+        reload: () => void command("Page.reload"),
+        mouse: (params) => void command("Input.dispatchMouseEvent", params),
+        key: (params) => void command("Input.dispatchKeyEvent", params),
+        raise: () => command("Page.bringToFront").then(() => {}),
+      };
     }
 
     // Wait for the font so xterm.js measures the right cell size. A failed font
@@ -1193,6 +1518,216 @@
         } else {
           typist.type(text);
         }
+      });
+    }
+
+    // THE STAGE
+    // The main pane shows the terminal or a live picture of the audience
+    // browser. The audience browser exists only when the page address names
+    // its debugging socket, e.g. #browser=ws://127.0.0.1:9222/devtools/browser/<id>.
+
+    // Terminal input that tmux catches and never shows. start-demo.sh binds
+    // the same two sequences: the first raises the audience terminal window,
+    // the second gives the keyboard back to the cockpit's window.
+    const SHOW_TERMINAL_KEY = "\x1b[9001~";
+    const RETURN_KEYBOARD_KEY = "\x1b[9002~";
+
+    const terminalZone = document.getElementById("terminalZone");
+    const picture = document.getElementById("browserPicture");
+    const addressField = document.getElementById("browserAddress");
+    let stage = "terminal";
+    let nextFrame = null; // the newest frame not yet decoded
+    let decodingFrame = false;
+    let pageSize = null; // CSS pixel size of the page in the picture, null before the first frame
+
+    // Decodes one frame at a time and skips the frames that arrive meanwhile,
+    // so a slow decode never piles up work.
+    function drawNextFrame() {
+      const frame = nextFrame;
+      nextFrame = null;
+      decodingFrame = frame !== null;
+      if (!frame) return;
+      const image = new Image();
+      image.onload = () => {
+        if (picture.width !== frame.page.width || picture.height !== frame.page.height) {
+          picture.width = frame.page.width;
+          picture.height = frame.page.height;
+        }
+        pageSize = frame.page;
+        // The JPEG may have more pixels than the page has CSS pixels.
+        picture.getContext("2d").drawImage(image, 0, 0, picture.width, picture.height);
+        drawNextFrame();
+      };
+      image.onerror = drawNextFrame;
+      image.src = `data:image/jpeg;base64,${frame.jpegBase64}`;
+    }
+
+    /**
+     * Returns a WebSocket to the debugging address in the page's `#browser=`
+     * fragment, or null when there is none or `new WebSocket` rejects it.
+     */
+    function audienceSocket() {
+      const address = new URLSearchParams(location.hash.slice(1)).get("browser");
+      if (!address) return null;
+      // A malformed address costs only the audience browser, never the cockpit.
+      try {
+        return new WebSocket(address);
+      } catch (e) {
+        console.error(`No audience browser: ${e.message}`);
+        return null;
+      }
+    }
+
+    const socket = audienceSocket();
+    const audience = socket
+      ? createAudienceBrowser(socket, {
+          onFrame: (jpegBase64, page) => {
+            nextFrame = { jpegBase64, page };
+            if (!decodingFrame) drawNextFrame();
+          },
+          // Leave an address the presenter is typing alone.
+          onAddress: (url) => {
+            if (document.activeElement !== addressField) addressField.value = url;
+          },
+          // The picture stays in place, unseen, as the keyboard's target in
+          // this view. What it forwards now goes nowhere.
+          onGone: () => {
+            picture.classList.add("gone");
+            document.getElementById("browserGone").hidden = false;
+          },
+        })
+      : null;
+
+    /** Sends `data` to the terminal behind any command still being typed. */
+    function sendToTerminal(data) {
+      terminalReady.then(({ typist }) => typist.send(data));
+    }
+
+    // Session storage, so the view survives a reload of this tab only.
+    const STAGE_KEY = "noslides_stage_v1";
+
+    /**
+     * Shows `name`, "terminal" or "browser", in the main pane only and
+     * remembers it for a reload of this tab. The projector and the keyboard
+     * stay as they are. Only for a cockpit with an audience browser.
+     */
+    function showInPane(name) {
+      stage = name;
+      terminalZone.dataset.stage = name;
+      for (const button of document.querySelectorAll(".stage-btn")) {
+        button.classList.toggle("active", button.dataset.stage === name);
+      }
+      sessionStorage.setItem(STAGE_KEY, name);
+    }
+
+    /**
+     * Shows `name`, "terminal" or "browser", in the main pane, brings the
+     * matching window to the front on the projector and gives the keyboard
+     * to the terminal or the picture. Showing the view already shown does
+     * nothing. Only for a cockpit with an audience browser.
+     */
+    function showStage(name) {
+      if (name === stage) return;
+      showInPane(name);
+      // Raising a window makes its app the active one, and the keyboard goes
+      // with it. So every switch ends by handing the keyboard back to the
+      // cockpit.
+      if (name === "browser") {
+        audience.raise().then(() => sendToTerminal(RETURN_KEYBOARD_KEY));
+        picture.focus();
+      } else {
+        sendToTerminal(SHOW_TERMINAL_KEY);
+        focusTerminal();
+      }
+    }
+
+    /**
+     * Makes step `idx` the active one, as setActiveStep(idx, true) does.
+     * With an audience browser it then shows the step's view and opens the
+     * step's URL, if it has one.
+     */
+    function presentStep(idx) {
+      setActiveStep(idx, true);
+      if (!audience) return;
+      const step = steps[idx];
+      showStage(stageForStep(step, stage));
+      if (step.url) audience.open(step.url);
+    }
+
+    /**
+     * Sends mouse event `e` on the picture to the audience page as `type`,
+     * with `extra` parameters. Before the first frame there is no page to
+     * point at, so nothing is sent.
+     */
+    function sendMouse(type, e, extra = {}) {
+      if (!pageSize) return;
+      audience.mouse({
+        type,
+        ...pagePoint(e.clientX, e.clientY, picture.getBoundingClientRect(), pageSize),
+        modifiers: protocolModifiers(e),
+        ...extra,
+      });
+    }
+
+    if (audience) {
+      // A reload leaves the projector as it was, so the pane must match it.
+      // Otherwise the next switch to that view would look like no change.
+      showInPane(sessionStorage.getItem(STAGE_KEY) ?? "terminal");
+      document.getElementById("stageToggle").hidden = false;
+      for (const button of document.querySelectorAll(".stage-btn")) {
+        // Keep the focus where it is, so a click on the view already shown
+        // does not leave the keyboard on the button.
+        button.addEventListener("mousedown", (e) => e.preventDefault());
+        button.addEventListener("click", () => showStage(button.dataset.stage));
+      }
+      document.getElementById("notesHint").insertAdjacentHTML(
+        "beforeend",
+        " • Switch view: <kbd>Alt</kbd> + <kbd>B</kbd>",
+      );
+
+      // The picture keeps the pointer while a button is down, so the moves
+      // and the release of a drag that leaves it still reach the page.
+      picture.addEventListener("pointerdown", (e) => picture.setPointerCapture(e.pointerId));
+      const MOUSE_TYPES = { mousemove: "mouseMoved", mousedown: "mousePressed", mouseup: "mouseReleased" };
+      const BUTTONS = ["left", "middle", "right"];
+      for (const [domType, protocolType] of Object.entries(MOUSE_TYPES)) {
+        picture.addEventListener(domType, (e) => {
+          // A move names the button held down. `buttons` has right as 2 and
+          // middle as 4, where `button` has middle as 1 and right as 2.
+          const button = domType === "mousemove"
+            ? (e.buttons & 1 ? "left" : e.buttons & 4 ? "middle" : e.buttons & 2 ? "right" : "none")
+            : BUTTONS[e.button] ?? "none";
+          sendMouse(protocolType, e, { button, buttons: e.buttons, clickCount: e.detail });
+        });
+      }
+      picture.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        sendMouse("mouseWheel", e, { deltaX: e.deltaX, deltaY: e.deltaY });
+      });
+      picture.addEventListener("contextmenu", (e) => e.preventDefault());
+      for (const domType of ["keydown", "keyup"]) {
+        picture.addEventListener(domType, (e) => {
+          const params = protocolKey(e);
+          if (params === null) return;
+          audience.key(params);
+          e.preventDefault();
+        });
+      }
+
+      addressField.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        const url = webAddress(addressField.value);
+        if (url === "") return;
+        audience.open(url);
+        picture.focus();
+      });
+      document.getElementById("browserBack").addEventListener("click", () => {
+        audience.back();
+        picture.focus();
+      });
+      document.getElementById("browserReload").addEventListener("click", () => {
+        audience.reload();
+        picture.focus();
       });
     }
 

@@ -24,7 +24,11 @@ function pageFunctions(names, nextCode) {
   return new Function(`${page.slice(start, end)}; return { ${names.join(", ")} };`)();
 }
 
-const { parseDemoMarkdown } = pageFunctions(["parseDemoMarkdown"], "function applyMarkdownText(");
+const { webAddress, parseDemoMarkdown } = pageFunctions(["webAddress", "parseDemoMarkdown"], "function applyMarkdownText(");
+const { stageForStep, pagePoint, protocolKey, createAudienceBrowser } = pageFunctions(
+  ["stageForStep", "pagePoint", "protocolKey", "createAudienceBrowser"],
+  "// Wait for the font",
+);
 const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
 const { timerMinutes, restoredTimer, timerToggled, timerView } = pageFunctions(
   ["timerMinutes", "restoredTimer", "timerElapsedMs", "timerToggled", "timerView"],
@@ -43,9 +47,76 @@ test("parses the example script", () => {
     topic: "01. Blank Slate",
     title: "Show empty directory",
     cmd: "ls -la",
+    url: "",
     pause: "PAUSE 1.5s, calm smile",
     notes: "No slides today. We're starting with an empty directory and building this live.",
   });
+});
+
+test("an address without http or https gets http in front", () => {
+  assert.equal(webAddress("localhost:3000/dashboard"), "http://localhost:3000/dashboard");
+  assert.equal(webAddress("  example.com "), "http://example.com");
+  assert.equal(webAddress("https://example.com/a?b=c"), "https://example.com/a?b=c");
+  assert.equal(webAddress("HTTP://example.com"), "HTTP://example.com");
+  assert.equal(webAddress("javascript:alert(1)"), "http://javascript:alert(1)");
+  assert.equal(webAddress("file:///etc/passwd"), "http://file:///etc/passwd");
+  assert.equal(webAddress("   "), "");
+});
+
+test("a url block sets the step's URL and leaves its command alone", () => {
+  const md = "## A | One\n```url\nlocalhost:3000/dashboard\n```\n## B | Two\n```bash\nls\n```\n## C | Three\n```url\n\nhttps://a.example\nhttps://b.example\n```\n```bash\npwd\n```\n## D | Four\n```url\n\n```\ntalk";
+  const { steps } = parseDemoMarkdown(md);
+  assert.deepEqual(steps.map((s) => [s.url, s.cmd]), [
+    ["http://localhost:3000/dashboard", ""],
+    ["", "ls"],
+    ["https://a.example", "pwd"],
+    ["", ""],
+  ]);
+});
+
+test("the example script still parses with no URLs", () => {
+  assert.ok(parseDemoMarkdown(example).steps.every((s) => s.url === ""));
+});
+
+test("a step with a URL shows the browser, one with only a command the terminal", () => {
+  assert.equal(stageForStep({ url: "http://a", cmd: "ls" }, "terminal"), "browser");
+  assert.equal(stageForStep({ url: "", cmd: "ls" }, "browser"), "terminal");
+  assert.equal(stageForStep({ url: "", cmd: "" }, "browser"), "browser");
+  assert.equal(stageForStep({ cmd: "ls" }, "browser"), "terminal");
+  assert.equal(stageForStep({ cmd: "" }, "terminal"), "terminal");
+});
+
+test("a point on the picture maps to the page whatever the picture's size", () => {
+  const page = { width: 1280, height: 768 };
+  assert.deepEqual(pagePoint(150, 100, { left: 50, top: 50, width: 640, height: 384 }, page), { x: 200, y: 100 });
+  assert.deepEqual(pagePoint(50, 50, { left: 50, top: 50, width: 640, height: 384 }, page), { x: 0, y: 0 });
+});
+
+const keyEvent = (type, key, code, keyCode, mods = {}) =>
+  ({ type, key, code, keyCode, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods });
+
+test("a printable key carries its text", () => {
+  assert.deepEqual(protocolKey(keyEvent("keydown", "a", "KeyA", 65)),
+    { type: "keyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 0, text: "a" });
+  assert.deepEqual(protocolKey(keyEvent("keydown", "A", "KeyA", 65, { shiftKey: true })),
+    { type: "keyDown", key: "A", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 8, text: "A" });
+  assert.deepEqual(protocolKey(keyEvent("keyup", "a", "KeyA", 65)),
+    { type: "keyUp", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 0 });
+});
+
+test("Enter carries a carriage return, other named keys no text", () => {
+  assert.equal(protocolKey(keyEvent("keydown", "Enter", "Enter", 13)).text, "\r");
+  assert.deepEqual(protocolKey(keyEvent("keydown", "ArrowLeft", "ArrowLeft", 37)),
+    { type: "rawKeyDown", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37, modifiers: 0 });
+});
+
+test("a key with Ctrl carries no text, and modifiers add up", () => {
+  assert.deepEqual(protocolKey(keyEvent("keydown", "a", "KeyA", 65, { ctrlKey: true, altKey: true })),
+    { type: "rawKeyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 3 });
+});
+
+test("a key with Cmd stays with the cockpit's browser", () => {
+  assert.equal(protocolKey(keyEvent("keydown", "r", "KeyR", 82, { metaKey: true })), null);
 });
 
 test("numbers a heading without a pipe", () => {
@@ -299,4 +370,204 @@ test("an empty command sends nothing", (t) => {
   elapse(3000);
   typist.send("x");
   assert.deepEqual(sent, ["x"]);
+});
+
+/**
+ * Returns a module wired to a stand-in for Chrome's debugging socket, not yet
+ * open: `sent` lists the messages the module sent, `chrome(message)` delivers
+ * one from Chrome, `answer(method, result)` replies to the module's latest
+ * `method`, and `seen` records the module's callbacks.
+ */
+function audienceBrowserOnFakeSocket() {
+  const sent = [];
+  const seen = { frames: [], addresses: [], gone: 0 };
+  const socket = { send: (text) => sent.push(JSON.parse(text)) };
+  const browser = createAudienceBrowser(socket, {
+    onFrame: (data, page) => seen.frames.push([data, page]),
+    onAddress: (url) => seen.addresses.push(url),
+    onGone: () => seen.gone++,
+  });
+  const chrome = (message) => socket.onmessage({ data: JSON.stringify(message) });
+  const answer = (method, result) => chrome({ id: sent.findLast((m) => m.method === method).id, result });
+  return { sent, seen, socket, browser, chrome, answer };
+}
+
+// Opens the socket and answers the module's two attach requests.
+function attach(t) {
+  t.socket.onopen();
+  t.answer("Target.getTargets", { targetInfos: [{ type: "service_worker", targetId: "W" }, { type: "page", targetId: "P", url: "about:blank" }] });
+  t.answer("Target.attachToTarget", { sessionId: "S" });
+}
+
+const methods = (sent) => sent.map((m) => m.method);
+
+test("the module attaches to the page and starts the picture", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  assert.deepEqual(methods(t.sent), ["Target.getTargets", "Target.attachToTarget", "Page.enable", "Page.startScreencast", "Target.setDiscoverTargets"]);
+  assert.deepEqual(t.sent[1].params, { targetId: "P", flatten: true });
+  assert.deepEqual(t.sent[3].params, { format: "jpeg", quality: 80 });
+  assert.ok(t.sent.slice(2, 4).every((m) => m.sessionId === "S"));
+});
+
+test("a page that is not on the web is reported without an address", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "F", url: "data:text/html,<title>noslides</title>" } } });
+  assert.deepEqual(t.seen.addresses, ["", ""]);
+});
+
+test("the module attaches to the audience page, not to a window Chrome opened by itself", () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.socket.onopen();
+  t.answer("Target.getTargets", { targetInfos: [{ type: "page", targetId: "N", url: "chrome://newtab/" }, { type: "page", targetId: "P", url: "https://a.example/" }] });
+  assert.deepEqual(t.sent.at(-1).params, { targetId: "P", flatten: true });
+});
+
+test("every other page in the audience browser is closed", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  assert.deepEqual(t.sent.at(-1), { id: t.sent.at(-1).id, method: "Target.setDiscoverTargets", params: { discover: true } });
+  const from = t.sent.length;
+  t.chrome({ method: "Target.targetCreated", params: { targetInfo: { type: "page", targetId: "P", url: "about:blank" } } });
+  t.chrome({ method: "Target.targetCreated", params: { targetInfo: { type: "service_worker", targetId: "W" } } });
+  t.chrome({ method: "Target.targetCreated", params: { targetInfo: { type: "page", targetId: "N", url: "chrome://newtab/" } } });
+  const messages = t.sent.slice(from);
+  assert.deepEqual(methods(messages), ["Target.closeTarget"]);
+  assert.deepEqual(messages[0].params, { targetId: "N" });
+  assert.equal(messages[0].sessionId, undefined);
+});
+
+test("every frame is reported with the page size and acknowledged", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Page.screencastFrame", sessionId: "S", params: { data: "JPEG", sessionId: 7, metadata: { deviceWidth: 1280, deviceHeight: 768 } } });
+  assert.deepEqual(t.seen.frames, [["JPEG", { width: 1280, height: 768 }]]);
+  assert.deepEqual(t.sent.at(-1).params, { sessionId: 7 });
+  assert.equal(t.sent.at(-1).method, "Page.screencastFrameAck");
+});
+
+test("the address follows the top frame only", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "F", url: "https://a.example/" } } });
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "G", parentId: "F", url: "https://ad.example/" } } });
+  assert.deepEqual(t.seen.addresses, ["", "https://a.example/"]);
+});
+
+test("navigation and input become protocol messages on the page's session", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  const from = t.sent.length;
+  t.browser.open("https://a.example/");
+  t.browser.back();
+  t.browser.reload();
+  t.browser.mouse({ type: "mousePressed", x: 200, y: 100, button: "left", clickCount: 1 });
+  t.browser.key({ type: "keyDown", key: "a", text: "a" });
+  const messages = t.sent.slice(from);
+  assert.deepEqual(methods(messages), ["Page.navigate", "Runtime.evaluate", "Page.reload", "Input.dispatchMouseEvent", "Input.dispatchKeyEvent"]);
+  assert.deepEqual(messages[0].params, { url: "https://a.example/" });
+  assert.deepEqual(messages[1].params, { expression: "history.back()" });
+  assert.deepEqual(messages[3].params, { type: "mousePressed", x: 200, y: 100, button: "left", clickCount: 1 });
+  assert.ok(messages.every((m) => m.sessionId === "S"));
+});
+
+test("a URL opened before the page is attached opens once it is", () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.browser.open("https://a.example/");
+  assert.deepEqual(t.sent, []);
+  attach(t);
+  assert.deepEqual(t.sent.at(-1).params, { url: "https://a.example/" });
+});
+
+test("raising resolves when Chrome has answered", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  let raised = false;
+  const done = t.browser.raise().then(() => { raised = true; });
+  await Promise.resolve();
+  assert.equal(raised, false);
+  t.answer("Page.bringToFront", {});
+  await done;
+  assert.equal(raised, true);
+});
+
+test("a closed audience browser is reported once and then ignored", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.socket.onclose();
+  assert.equal(t.seen.gone, 1);
+  const from = t.sent.length;
+  t.browser.open("https://a.example/");
+  t.browser.mouse({ type: "mouseMoved", x: 1, y: 1 });
+  await t.browser.raise();
+  assert.equal(t.sent.length, from);
+});
+
+test("a closed page is reported once and then ignored", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  const raised = t.browser.raise();
+  t.chrome({ method: "Target.detachedFromTarget", params: { sessionId: "S", targetId: "P" } });
+  await raised;
+  assert.equal(t.seen.gone, 1);
+  const from = t.sent.length;
+  t.browser.open("https://a.example/");
+  await t.browser.raise();
+  assert.equal(t.sent.length, from);
+  t.socket.onclose();
+  assert.equal(t.seen.gone, 1);
+});
+
+test("another session's detach leaves the page alone", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Target.detachedFromTarget", params: { sessionId: "OTHER", targetId: "Q" } });
+  assert.equal(t.seen.gone, 0);
+});
+
+test("a crashed page is reported as gone", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Inspector.targetCrashed", sessionId: "S", params: {} });
+  assert.equal(t.seen.gone, 1);
+  const from = t.sent.length;
+  await t.browser.raise();
+  assert.equal(t.sent.length, from);
+});
+
+test("a browser without a page to attach to is reported as gone", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.socket.onopen();
+  const raised = t.browser.raise();
+  t.answer("Target.getTargets", { targetInfos: [{ type: "service_worker", targetId: "W" }] });
+  await raised;
+  assert.equal(t.seen.gone, 1);
+  assert.deepEqual(methods(t.sent), ["Target.getTargets"]);
+});
+
+test("a failed attachment is reported as gone", async () => {
+  for (const reply of ["Target.getTargets", "Target.attachToTarget"]) {
+    const t = audienceBrowserOnFakeSocket();
+    t.socket.onopen();
+    const raised = t.browser.raise();
+    if (reply === "Target.attachToTarget") {
+      t.answer("Target.getTargets", { targetInfos: [{ type: "page", targetId: "P", url: "about:blank" }] });
+    }
+    t.chrome({ id: t.sent.at(-1).id, error: { code: -32602, message: "No target with given id found" } });
+    await raised;
+    assert.equal(t.seen.gone, 1, reply);
+    assert.equal(t.sent.at(-1).method, reply);
+  }
+});
+
+test("a call made before attachment resolves when the socket closes first", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.socket.onopen();
+  const raised = t.browser.raise();
+  t.browser.open("https://a.example/");
+  t.socket.onclose();
+  await raised;
+  assert.equal(t.seen.gone, 1);
+  assert.deepEqual(methods(t.sent), ["Target.getTargets"]);
 });
