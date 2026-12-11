@@ -1353,6 +1353,11 @@
         pointer.style.display = "block";
         if (!pointer.isConnected) document.documentElement.append(pointer);
       }, true);
+      // Moves inside a frame reach the frame, not this document, so the
+      // pointer hides when the mouse goes into one or leaves the page.
+      addEventListener("mouseout", (e) => {
+        if (!e.relatedTarget || /^(I?FRAME|EMBED|OBJECT)$/.test(e.relatedTarget.tagName)) pointer.style.display = "none";
+      }, true);
     })();`;
 
     /**
