@@ -539,7 +539,50 @@
           const heading = trimmed.slice(3).trim();
           const parts = heading.split("|").map(s => s.trim());
           current = {
-            topic: parts.length > 1 ? parts[0] : `Step ${String(parsedSteps.length + 1).padStart(2, "0")}`, title: parts.length > 1 ? parts.slice(1).join(" \vert{} ") : parts[0], cmd: "", pause: "", notes: "" }; continue; }  if (!current) continue;  if (trimmed.startsWith(">")) { current.pause = trimmed.replace(/^>\s*/, "").trim(); continue; }  if (trimmed.length > 0) { noteLines.push(trimmed); } }  finalizeStep(); return { title: parsedTitle, steps: parsedSteps }; }  function applyMarkdownText(mdText) { const parsed = parseDemoMarkdown(mdText); if (parsed.steps.length === 0) { alert("No '## Step' headings found in the Markdown file."); return; } sessionTitle = parsed.title; steps = parsed.steps; localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: sessionTitle, steps })); setActiveStep(0, true); }  function setActiveStep(idx, copyCmd = true) { activeIdx = idx; if (copyCmd && steps[activeIdx]?.cmd) { navigator.clipboard?.writeText(steps[activeIdx].cmd); } renderSteps(); const activeCard = stepList.querySelector(`[data-step-idx="${activeIdx}"]`);
+            topic: parts.length > 1 ? parts[0] : `Step ${String(parsedSteps.length + 1).padStart(2, "0")}`,
+            title: parts.length > 1 ? parts.slice(1).join(" \vert{} ") : parts[0],
+            cmd: "",
+            pause: "",
+            notes: ""
+          };
+          continue;
+        }
+
+        if (!current) continue;
+
+        if (trimmed.startsWith(">")) {
+          current.pause = trimmed.replace(/^>\s*/, "").trim();
+          continue;
+        }
+
+        if (trimmed.length > 0) {
+          noteLines.push(trimmed);
+        }
+      }
+
+      finalizeStep();
+      return { title: parsedTitle, steps: parsedSteps };
+    }
+
+    function applyMarkdownText(mdText) {
+      const parsed = parseDemoMarkdown(mdText);
+      if (parsed.steps.length === 0) {
+        alert("No '## Step' headings found in the Markdown file.");
+        return;
+      }
+      sessionTitle = parsed.title;
+      steps = parsed.steps;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: sessionTitle, steps }));
+      setActiveStep(0, true);
+    }
+
+    function setActiveStep(idx, copyCmd = true) {
+      activeIdx = idx;
+      if (copyCmd && steps[activeIdx]?.cmd) {
+        navigator.clipboard?.writeText(steps[activeIdx].cmd);
+      }
+      renderSteps();
+      const activeCard = stepList.querySelector(`[data-step-idx="${activeIdx}"]`);
       activeCard?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
