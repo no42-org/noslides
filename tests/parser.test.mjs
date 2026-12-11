@@ -78,10 +78,14 @@ test("returns no steps without a step heading", () => {
   assert.equal(parseDemoMarkdown("# Title\n\nSome text\n").steps.length, 0);
 });
 
-test("connects to the secret ttyd path from the URL fragment", () => {
-  assert.equal(ttydSocketUrl("#/3f9c"), "ws://localhost:7681/3f9c/ws");
+test("connects to the ttyd server that served the page", () => {
+  assert.equal(ttydSocketUrl(new URL("http://localhost:7681/3f9c/")), "ws://localhost:7681/3f9c/ws");
 });
 
-test("connects to the ttyd root without a URL fragment", () => {
-  assert.equal(ttydSocketUrl(""), "ws://localhost:7681/ws");
+test("connects without a trailing slash in the page address", () => {
+  assert.equal(ttydSocketUrl(new URL("http://localhost:7681/3f9c")), "ws://localhost:7681/3f9c/ws");
+});
+
+test("uses a secure socket for a secure page", () => {
+  assert.equal(ttydSocketUrl(new URL("https://demo.example/3f9c/")), "wss://demo.example/3f9c/ws");
 });

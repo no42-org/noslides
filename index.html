@@ -6,6 +6,8 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
+  <!-- The page URL holds the secret ttyd path. Keep it out of requests to the CDNs. -->
+  <meta name="referrer" content="no-referrer" />
   <title>noslides</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,7 +16,11 @@
   <style>
     @font-face {
       font-family: 'StageNerdFont';
-      src: url('./fonts/JetBrainsMonoNerdFontMono-Regular.ttf') format('truetype');
+      /* The presenter's installed copy first, by full and PostScript name. The
+         CDN copy is pinned to the last Nerd Fonts tag that has the file in git. */
+      src: local('JetBrainsMono NFM Regular'),
+           local('JetBrainsMonoNFM-Regular'),
+           url('https://cdn.jsdelivr.net/gh/ryanoasis/nerd-fonts@v3.4.0/patched-fonts/JetBrainsMono/Ligatures/Regular/JetBrainsMonoNerdFontMono-Regular.ttf') format('truetype');
       font-weight: normal;
       font-style: normal;
     }
@@ -690,15 +696,18 @@
     }, true);
 
     /**
-     * Returns the WebSocket URL of the ttyd server for this demo.
-     * start-demo.sh puts ttyd under a secret path and passes that path as the
-     * page's URL fragment, e.g. "#/3f9c". Without a fragment it is the ttyd root.
+     * Returns the WebSocket URL of the ttyd server that served this page.
+     * `page` is the page's location, e.g. http://localhost:7681/3f9c/, where
+     * the path is the secret one start-demo.sh starts ttyd under.
      */
-    function ttydSocketUrl(fragment) {
-      return `ws://localhost:7681${fragment.slice(1)}/ws`;
+    function ttydSocketUrl(page) {
+      const scheme = page.protocol.replace("http", "ws");
+      return `${scheme}//${page.host}${page.pathname.replace(/\/$/, "")}/ws`;
     }
 
-    document.fonts.load('18px "StageNerdFont"').then(() => {
+    // Wait for the font so xterm.js measures the right cell size. A failed font
+    // download must not cost the terminal, so a rejection is ignored.
+    document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {
       const term = new Terminal({
         fontFamily: '"StageNerdFont", "JetBrains Mono", monospace',
         fontSize: 18,
@@ -710,7 +719,7 @@
       term.open(document.getElementById('terminal'));
       fitAddon.fit();
 
-      const ws = new WebSocket(ttydSocketUrl(location.hash), ['tty']);
+      const ws = new WebSocket(ttydSocketUrl(location), ['tty']);
       ws.binaryType = 'arraybuffer';
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();

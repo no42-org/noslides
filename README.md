@@ -9,11 +9,11 @@ The name is a nod to Kelsey Hightower's [nocode](https://github.com/kelseyhighto
 
 ## Start a demo
 
-Install tmux, ttyd and Python 3, then run **`./start-demo.sh`** from a clone of this repository.
+Install tmux and ttyd, then run **`./start-demo.sh`** from a clone of this repository.
 The cockpit runs in any current browser.
 
 ```sh
-brew install tmux ttyd python
+brew install tmux ttyd
 git clone https://github.com/no42-org/noslides.git
 cd noslides
 ./start-demo.sh
@@ -22,12 +22,12 @@ cd noslides
 Expected result:
 
 - The terminal you started it in becomes the audience terminal. Put this window on the projector.
-- The browser opens the cockpit at `http://localhost:8000/`, followed by a `#` and a secret path. Keep it on your own screen.
+- The browser opens the cockpit at `http://localhost:7681/`, followed by a secret path. Keep it on your own screen.
 - The status pill in the cockpit header reads `Synced (Nerd Font Active)`.
 - Typing in either terminal shows up in both.
 
 Detach from tmux or exit its shell to stop the demo.
-The script then stops its two background servers.
+The script then stops its background ttyd server.
 After a detach the tmux session `demo` keeps running until the next start replaces it.
 
 Tested on macOS.
@@ -84,24 +84,32 @@ The step shown when the page loads is not copied until you select it.
 
 ## How it works
 
-**`start-demo.sh`** starts three things:
+**`start-demo.sh`** starts two things:
 
 | Part | Detail |
 | --- | --- |
 | tmux session `demo` | The shared shell. An existing session with that name is replaced. The script also sets the global tmux options `status off` and `window-size largest`. |
-| ttyd on port `7681` | Serves the tmux session to the cockpit over a WebSocket, under a secret path that changes on every start. |
-| `python3 -m http.server` on port `8000` | Serves **`index.html`** and the font. |
+| ttyd on port `7681` | Serves **`index.html`** and, over a WebSocket, the tmux session. Both sit under a secret path that changes on every start. |
 
 **`index.html`** is the whole cockpit: one file, no build step.
-It loads xterm.js and the Inter font from public CDNs, so the cockpit needs an internet connection.
+It loads xterm.js and the Inter and JetBrains Mono fonts from public CDNs, so the cockpit needs an internet connection.
+
+The terminal font is JetBrains Mono Nerd Font Mono.
+The cockpit uses your installed copy when the browser lets web pages see installed fonts.
+Otherwise it downloads the font from a CDN, 2.4 MB.
+Install it to skip the download where the browser allows it:
+
+```sh
+brew install --cask font-jetbrains-mono-nerd-font
+```
 
 > **Warning:** The cockpit terminal is a writable shell with no password.
-> Two things protect it: both servers listen on the loopback interface only, and ttyd answers only under the secret path in the cockpit URL.
+> Three things protect it: ttyd listens on the loopback interface only, it answers only under the secret path in the cockpit URL, and it refuses connections from other web pages.
 > Do not share that URL, and do not change the binding on a shared network.
 
 ## Run the tests
 
-The tests cover the Markdown parser and need Node.js.
+The tests cover the Markdown parser and the terminal address, and need Node.js.
 They are tested with Node.js 26.
 
 ```sh
@@ -111,7 +119,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 9
+ℹ pass 10
 ℹ fail 0
 ```
 
@@ -119,6 +127,5 @@ Expected output includes:
 
 noslides is licensed under the [Apache License 2.0](LICENSE).
 
-The bundled font is JetBrains Mono, licensed under the [SIL Open Font License 1.1](fonts/LICENSE).
-It was patched by [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts).
-The glyphs Nerd Fonts adds carry the licences listed in that project.
+The terminal font is not part of this repository.
+It is JetBrains Mono as patched by [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts), under the licences listed in that project.
