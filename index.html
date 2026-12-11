@@ -675,6 +675,17 @@
     const sessionTitleEl = document.getElementById("sessionTitle");
 
     /**
+     * Returns the address to open for what a presenter wrote: trimmed, with
+     * `http://` in front unless it already starts with http:// or https://
+     * (any letter case). Blank text gives "".
+     */
+    function webAddress(text) {
+      const trimmed = text.trim();
+      if (trimmed === "") return "";
+      return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+    }
+
+    /**
      * Parses a demo script into { title, steps, minutes }.
      * `minutes` is the talk length, or null when the script names none.
      *
@@ -683,6 +694,9 @@
      * ## Topic | Step Title
      * ```bash
      * command
+     * ```
+     * ```url
+     * address to show in the browser
      * ```
      * > Pause cue
      * Spoken script paragraph(s)
@@ -695,15 +709,19 @@
       let current = null;
       let inCodeBlock = false;
       let codeLines = [];
+      let urlLines = [];
+      let inUrlBlock = false;
       let noteLines = [];
 
       function finalizeStep() {
         if (!current) return;
         current.cmd = codeLines.join("\n").trim();
+        current.url = webAddress(urlLines.find((l) => l.trim() !== "") ?? "");
         current.notes = noteLines.join(" ").trim() || "(No speaker notes for this step)";
         parsedSteps.push(current);
         current = null;
         codeLines = [];
+        urlLines = [];
         noteLines = [];
       }
 
@@ -711,13 +729,14 @@
         const trimmed = line.trim();
 
         if (trimmed.startsWith("```")) {
+          if (!inCodeBlock) inUrlBlock = trimmed.slice(3).trim().toLowerCase() === "url";
           inCodeBlock = !inCodeBlock;
           continue;
         }
 
         if (inCodeBlock) {
           // A code block before the first step belongs to no step.
-          if (current) codeLines.push(line);
+          if (current) (inUrlBlock ? urlLines : codeLines).push(line);
           continue;
         }
 
@@ -734,6 +753,7 @@
             topic: parts.length > 1 ? parts[0] : `Step ${String(parsedSteps.length + 1).padStart(2, "0")}`,
             title: parts.length > 1 ? parts.slice(1).join(" | ") : parts[0],
             cmd: "",
+            url: "",
             pause: "",
             notes: ""
           };
@@ -1120,6 +1140,16 @@
       }
 
       return { type, send };
+    }
+
+    /**
+     * Returns the stage ("terminal" or "browser") to show for `step`, given
+     * the `current` one. A step with a URL shows the browser, one with only a
+     * command the terminal, and one with neither leaves `current` alone.
+     */
+    function stageForStep(step, current) {
+      if (step.url) return "browser";
+      return step.cmd ? "terminal" : current;
     }
 
     // Wait for the font so xterm.js measures the right cell size. A failed font

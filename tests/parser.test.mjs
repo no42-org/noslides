@@ -24,7 +24,8 @@ function pageFunctions(names, nextCode) {
   return new Function(`${page.slice(start, end)}; return { ${names.join(", ")} };`)();
 }
 
-const { parseDemoMarkdown } = pageFunctions(["parseDemoMarkdown"], "function applyMarkdownText(");
+const { webAddress, parseDemoMarkdown } = pageFunctions(["webAddress", "parseDemoMarkdown"], "function applyMarkdownText(");
+const { stageForStep } = pageFunctions(["stageForStep"], "// Wait for the font");
 const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
 const { timerMinutes, restoredTimer, timerToggled, timerView } = pageFunctions(
   ["timerMinutes", "restoredTimer", "timerElapsedMs", "timerToggled", "timerView"],
@@ -43,9 +44,43 @@ test("parses the example script", () => {
     topic: "01. Blank Slate",
     title: "Show empty directory",
     cmd: "ls -la",
+    url: "",
     pause: "PAUSE 1.5s, calm smile",
     notes: "No slides today. We're starting with an empty directory and building this live.",
   });
+});
+
+test("an address without http or https gets http in front", () => {
+  assert.equal(webAddress("localhost:3000/dashboard"), "http://localhost:3000/dashboard");
+  assert.equal(webAddress("  example.com "), "http://example.com");
+  assert.equal(webAddress("https://example.com/a?b=c"), "https://example.com/a?b=c");
+  assert.equal(webAddress("HTTP://example.com"), "HTTP://example.com");
+  assert.equal(webAddress("javascript:alert(1)"), "http://javascript:alert(1)");
+  assert.equal(webAddress("file:///etc/passwd"), "http://file:///etc/passwd");
+  assert.equal(webAddress("   "), "");
+});
+
+test("a url block sets the step's URL and leaves its command alone", () => {
+  const md = "## A | One\n```url\nlocalhost:3000/dashboard\n```\n## B | Two\n```bash\nls\n```\n## C | Three\n```url\n\nhttps://a.example\nhttps://b.example\n```\n```bash\npwd\n```\n## D | Four\n```url\n\n```\ntalk";
+  const { steps } = parseDemoMarkdown(md);
+  assert.deepEqual(steps.map((s) => [s.url, s.cmd]), [
+    ["http://localhost:3000/dashboard", ""],
+    ["", "ls"],
+    ["https://a.example", "pwd"],
+    ["", ""],
+  ]);
+});
+
+test("the example script still parses with no URLs", () => {
+  assert.ok(parseDemoMarkdown(example).steps.every((s) => s.url === ""));
+});
+
+test("a step with a URL shows the browser, one with only a command the terminal", () => {
+  assert.equal(stageForStep({ url: "http://a", cmd: "ls" }, "terminal"), "browser");
+  assert.equal(stageForStep({ url: "", cmd: "ls" }, "browser"), "terminal");
+  assert.equal(stageForStep({ url: "", cmd: "" }, "browser"), "browser");
+  assert.equal(stageForStep({ cmd: "ls" }, "browser"), "terminal");
+  assert.equal(stageForStep({ cmd: "" }, "terminal"), "terminal");
 });
 
 test("numbers a heading without a pipe", () => {
