@@ -26,8 +26,8 @@ function pageFunctions(names, nextCode) {
 
 const { parseDemoMarkdown } = pageFunctions(["parseDemoMarkdown"], "function applyMarkdownText(");
 const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
-const { timerToggled, timerView } = pageFunctions(
-  ["timerElapsedMs", "timerToggled", "timerView"],
+const { timerMinutes, restoredTimer, timerToggled, timerView } = pageFunctions(
+  ["timerMinutes", "restoredTimer", "timerElapsedMs", "timerToggled", "timerView"],
   "const TIMER_KEY",
 );
 
@@ -182,4 +182,32 @@ test("treats a Duration line inside a step as talk track", () => {
 
 test("the example script sets a ten minute talk", () => {
   assert.equal(parseDemoMarkdown(example).minutes, 10);
+});
+
+test("a clock set back while running never shows negative time", () => {
+  const running = timerToggled({ ...freshTimer(), mode: "elapsed" }, START);
+
+  assert.equal(timerView(running, START - 10 * SECOND).time, "00:00");
+});
+
+test("a talk length is a whole number of minutes from 1 to 999", () => {
+  assert.equal(timerMinutes(1), 1);
+  assert.equal(timerMinutes("45"), 45);
+  assert.equal(timerMinutes(999), 999);
+
+  for (const invalid of [0, 1000, 2.5, "", "abc", null, undefined, 1e23]) {
+    assert.equal(timerMinutes(invalid), null, `${invalid} must not be a talk length`);
+  }
+});
+
+test("a stored timer is restored as it was", () => {
+  const stored = { minutes: 20, startedAt: START, elapsedBeforeMs: 5 * SECOND, mode: "elapsed" };
+
+  assert.deepEqual(restoredTimer(stored), stored);
+});
+
+test("an unusable stored timer is replaced by a fresh 30 minute one", () => {
+  for (const unusable of [null, [], "x", { minutes: 30 }, { ...freshTimer(), minutes: "30" }, { ...freshTimer(), minutes: 2.5 }, { ...freshTimer(), mode: "up" }]) {
+    assert.deepEqual(restoredTimer(unusable), freshTimer(30), JSON.stringify(unusable));
+  }
 });

@@ -369,6 +369,7 @@
     }
 
     .step-connector {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -538,7 +539,7 @@
   <aside class="runbook-zone">
     <div class="timer-row">
       <select class="timer-length" id="timerLength" title="Talk length"></select>
-      <input class="timer-custom" id="timerCustom" type="number" min="1" max="999" step="1" title="Talk length in minutes" hidden />
+      <input class="timer-custom" id="timerCustom" type="text" inputmode="numeric" maxlength="3" title="Talk length in minutes, 1 to 999" hidden />
       <button class="timer-display" id="timerDisplay" title="Click to toggle Remaining vs Elapsed">
         <span class="timer-time" id="timerTime"></span>
         <span class="timer-label" id="timerLabel"></span>
@@ -692,7 +693,7 @@
         return;
       }
       sessionTitle = parsed.title;
-      if (parsed.minutes) setTimerMinutes(parsed.minutes);
+      setTimerMinutes(parsed.minutes);
       steps = parsed.steps;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: sessionTitle, steps }));
       setActiveStep(0, true);
@@ -758,9 +759,28 @@
     // run before that start, and "left" or "elapsed" for what the display shows.
     // Everything is computed from the clock, so a throttled tab loses no time.
 
-    /** Milliseconds the talk has run at clock time `now`, pauses excluded. */
+    /** The talk length `value` as whole minutes from 1 to 999, or null when it is not one. */
+    function timerMinutes(value) {
+      const minutes = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+      return Number.isInteger(minutes) && minutes >= 1 && minutes <= 999 ? minutes : null;
+    }
+
+    /** The timer to start with: `stored` when it is a complete timer, else a fresh 30 minute one. */
+    function restoredTimer(stored) {
+      const isTimer =
+        stored !== null &&
+        typeof stored === "object" &&
+        timerMinutes(stored.minutes) === stored.minutes &&
+        (stored.startedAt === null || Number.isFinite(stored.startedAt)) &&
+        Number.isFinite(stored.elapsedBeforeMs) &&
+        (stored.mode === "left" || stored.mode === "elapsed");
+      return isTimer ? stored : { minutes: 30, startedAt: null, elapsedBeforeMs: 0, mode: "left" };
+    }
+
+    /** Milliseconds the talk has run at clock time `now`, pauses excluded. Never negative. */
     function timerElapsedMs(timer, now) {
-      return timer.elapsedBeforeMs + (timer.startedAt === null ? 0 : now - timer.startedAt);
+      // The clock can be set back while the timer runs.
+      return Math.max(0, timer.elapsedBeforeMs + (timer.startedAt === null ? 0 : now - timer.startedAt));
     }
 
     /** The timer after its Start/Pause/Resume button is pressed at `now`. */
@@ -811,11 +831,11 @@
     const timerCustom = document.getElementById("timerCustom");
     const timerDisplay = document.getElementById("timerDisplay");
 
-    let timer = { minutes: 30, startedAt: null, elapsedBeforeMs: 0, mode: "left" };
+    let storedTimer = null;
     try {
-      const saved = JSON.parse(localStorage.getItem(TIMER_KEY));
-      if (saved && saved.minutes > 0) timer = saved;
+      storedTimer = JSON.parse(localStorage.getItem(TIMER_KEY));
     } catch (e) {}
+    let timer = restoredTimer(storedTimer);
 
     /** Makes `next` the timer: stores it, so it survives a reload, and shows it. */
     function setTimer(next) {
@@ -825,9 +845,20 @@
       renderTimerClock();
     }
 
-    /** Sets the talk length in minutes and resets the timer to it, stopped. */
-    function setTimerMinutes(minutes) {
-      setTimer({ ...timer, minutes, startedAt: null, elapsedBeforeMs: 0 });
+    /**
+     * Sets the talk length from a selector entry, the custom field or a script.
+     * A new length resets the timer to it, stopped. The current length, or a
+     * `value` that is no talk length, leaves the timer as it is.
+     */
+    function setTimerMinutes(value) {
+      const minutes = timerMinutes(value);
+      if (minutes === null || minutes === timer.minutes) renderTimerLength();
+      else setTimer({ ...timer, minutes, startedAt: null, elapsedBeforeMs: 0 });
+    }
+
+    /** Gives the keyboard back to the terminal, so the next key is not a timer control. */
+    function focusTerminal() {
+      document.querySelector("#terminal textarea")?.focus();
     }
 
     // A length outside the fixed list, typed or from a script, shows as Custom.
@@ -853,23 +884,31 @@
       if (timerLength.value === "custom") {
         // Only reveal the field. The length changes once a number is entered.
         timerCustom.hidden = false;
+        timerCustom.focus();
         timerCustom.select();
       } else {
-        setTimerMinutes(Number(timerLength.value));
+        setTimerMinutes(timerLength.value);
+        focusTerminal();
       }
     });
 
     timerCustom.addEventListener("change", () => {
-      const minutes = Number(timerCustom.value);
-      if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 999) setTimerMinutes(minutes);
-      else renderTimerLength();
+      setTimerMinutes(timerCustom.value);
+      focusTerminal();
     });
 
     timerDisplay.addEventListener("click", () => {
       setTimer({ ...timer, mode: timer.mode === "left" ? "elapsed" : "left" });
+      focusTerminal();
     });
-    document.getElementById("timerAction").addEventListener("click", () => setTimer(timerToggled(timer, Date.now())));
-    document.getElementById("timerReset").addEventListener("click", () => setTimerMinutes(timer.minutes));
+    document.getElementById("timerAction").addEventListener("click", () => {
+      setTimer(timerToggled(timer, Date.now()));
+      focusTerminal();
+    });
+    document.getElementById("timerReset").addEventListener("click", () => {
+      setTimer({ ...timer, startedAt: null, elapsedBeforeMs: 0 });
+      focusTerminal();
+    });
 
     renderTimerLength();
     renderTimerClock();
