@@ -85,6 +85,8 @@ The cockpit keeps the loaded script in the browser's local storage, so it surviv
 Moving to a step copies its command to the clipboard.
 Paste it into the terminal when you are ready to run it, or let the clipboard icon do it.
 A pasted command waits on the command line until you press `Enter`.
+A command with several lines needs a shell with bracketed paste for that: zsh, fish, or bash from 5.1.
+The bash 3.2 that ships with macOS runs every line but the last at once.
 The `$` in the runbook is decoration and is not pasted.
 The step shown when the page loads is not copied until you select it.
 
