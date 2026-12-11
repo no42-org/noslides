@@ -86,7 +86,7 @@ Moving to a step copies its command to the clipboard.
 Paste it into the terminal when you are ready to run it, or let the clipboard icon do it.
 The clipboard icon types a one-line command key by key.
 Pressing a key while it types completes the command first.
-A command with several lines is pasted in one go.
+A command with several lines or a tab is pasted in one go.
 The command waits on the command line until you press `Enter`.
 A command with several lines needs a shell with bracketed paste for that: zsh, fish, or bash from 5.1.
 The bash 3.2 that ships with macOS runs every line but the last at once.
