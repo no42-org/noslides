@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <title>StageGlass Cockpit — Live Terminal</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    @font-face {
+      font-family: 'StageNerdFont';
+      src: url('./JetBrainsMonoNerdFontMono-Regular.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+    }
+
+    :root {
+      --cockpit-950: #090b10;
+      --cockpit-900: #0f131a;
+      --cockpit-850: #141923;
+      --cockpit-800: #1a212e;
+      --cockpit-700: #263042;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-500: #64748b;
+      --slate-400: #94a3b8;
+      --slate-300: #cbd5e1;
+      --slate-100: #f1f5f9;
+      --indigo-500: #6366f1;
+      --indigo-400: #818cf8;
+      --indigo-300: #a5b4fc;
+      --emerald-400: #34d399;
+      --amber-300: #fcd34d;
+      --sky-300: #7dd3fc;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --font-mono: 'StageNerdFont', 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--cockpit-900); }
+    ::-webkit-scrollbar-thumb { background: var(--cockpit-700); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4963; }
+
+    body {
+      background: var(--cockpit-950);
+      color: var(--slate-100);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: 52px 1fr 26vh;
+      grid-template-columns: 72% 28%;
+      grid-template-areas:
+        "header header"
+        "terminal runbook"
+        "notes runbook";
+    }
+
+    /* TOP HEADER */
+    .header {
+      grid-area: header;
+      background: rgba(15, 19, 26, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--slate-800);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      z-index: 20;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: rgba(79, 70, 229, 0.2);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--indigo-400);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .load-md-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--cockpit-800);
+      color: var(--slate-300);
+      border: 1px solid var(--slate-700);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .load-md-btn:hover {
+      background: var(--cockpit-700);
+      color: #ffffff;
+      border-color: var(--indigo-400);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald-400);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald-400);
+    }
+
+    /* DRAG-AND-DROP OVERLAY */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(9, 11, 16, 0.88);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .drop-overlay.visible {
+      display: flex;
+    }
+
+    .drop-box {
+      width: 100%;
+      max-width: 520px;
+      padding: 44px 32px;
+      border-radius: 20px;
+      background: var(--cockpit-900);
+      border: 2px dashed var(--indigo-400);
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .drop-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .drop-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--slate-400);
+    }
+
+    /* TERMINAL WORKSPACE (72% x 74%) */
+    .terminal-zone {
+      grid-area: terminal;
+      background: #000000;
+      border-right: 1px solid var(--slate-800);
+      border-bottom: 1px solid var(--slate-800);
+      padding: 14px 18px;
+      overflow: hidden;
+    }
+
+    #terminal { width: 100%; height: 100%; }
+
+    /* RIGHT COLUMN: 28% WIDTH RUNBOOK */
+    .runbook-zone {
+      grid-area: runbook;
+      background: var(--cockpit-900);
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .runbook-header {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--slate-400);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--slate-800);
+    }
+
+    .step-counter-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--cockpit-850);
+      color: var(--slate-300);
+      border: 1px solid var(--slate-800);
+    }
+
+    #stepList {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .step-card {
+      background: var(--cockpit-850);
+      border: 1px solid var(--slate-800);
+      border-radius: 14px;
+      padding: 14px 16px;
+      cursor: pointer;
+      opacity: 0.42;
+      transform: scale(0.99);
+      transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .step-card:hover {
+      opacity: 0.78;
+      background: var(--cockpit-800);
+      border-color: var(--slate-700);
+    }
+
+    .step-card.active {
+      opacity: 1;
+      transform: scale(1);
+      background: rgba(79, 70, 229, 0.18);
+      border-color: var(--indigo-500);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.7);
+    }
+
+    .step-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
+      color: var(--slate-500);
+      opacity: 0.45;
+      transition: color 0.18s ease, opacity 0.18s ease;
+    }
+
+    .step-connector.from-active {
+      color: var(--indigo-400);
+      opacity: 0.95;
+    }
+
+    .step-header-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .step-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .step-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--slate-400);
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .step-card.active .step-tag {
+      color: var(--indigo-300);
+    }
+
+    .cmd-box {
+      background: rgba(14, 165, 233, 0.08);
+      border: 1px solid rgba(14, 165, 233, 0.3);
+      padding: 8px 11px;
+      border-radius: 9px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sky-300);
+      word-break: break-all;
+      white-space: pre-wrap;
+    }
+
+    /* BOTTOM PANEL: 26% HEIGHT SPEAKER NOTES */
+    .notes-zone {
+      grid-area: notes;
+      background: var(--cockpit-900);
+      border-right: 1px solid var(--slate-800);
+      padding: 18px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .notes-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .notes-label-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .talk-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(51, 65, 85, 0.7);
+      color: #e2e8f0;
+      border: 1px solid #475569;
+    }
+
+    .pause-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--amber-300);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .notes-hint {
+      font-size: 11px;
+      color: var(--slate-400);
+    }
+
+    kbd {
+      padding: 2px 6px;
+      background: var(--cockpit-800);
+      border: 1px solid var(--slate-700);
+      border-radius: 5px;
+      color: var(--slate-300);
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    .spoken-script {
+      font-size: 23px;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--slate-100);
+      max-width: 68ch;
+      margin: auto 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">
+      <div class="drop-title">Drop Markdown Demo Script (.md)</div>
+      <div class="drop-sub">Parses ## steps, ```code``` commands, &gt; pause cues, and speaker notes</div>
+    </div>
+  </div>
+
+  <header class="header">
+    <div class="brand-group">
+      <div class="brand-icon">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+      </div>
+      <span class="brand-title" id="sessionTitle">Live Demo Cockpit</span>
+    </div>
+    <div class="header-actions">
+      <input type="file" id="mdFileInput" accept=".md,.markdown,.txt" style="display:none" />
+      <button class="load-md-btn" id="loadMdBtn" title="Or drag and drop any .md file onto the window">
+        <span>Load .md</span>
+      </button>
+      <span class="status-pill" id="wsStatus">
+        <span class="status-dot"></span>
+        <span>Connecting to ttyd...</span>
+      </span>
+    </div>
+  </header>
+
+  <section class="terminal-zone">
+    <div id="terminal"></div>
+  </section>
+
+  <aside class="runbook-zone">
+    <div class="runbook-header">
+      <span>Demo Runbook</span>
+      <span class="step-counter-badge" id="stepCounter">1 / 4</span>
+    </div>
+    <div id="stepList"></div>
+  </aside>
+
+  <section class="notes-zone">
+    <div class="notes-top">
+      <div class="notes-label-group">
+        <span class="talk-badge">Talk Track</span>
+        <span class="pause-badge" id="pauseCue"></span>
+      </div>
+      <div class="notes-hint">Drop <code>.md</code> anywhere • Navigate: <kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></div>
+    </div>
+    <div class="spoken-script" id="spokenScript"></div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+  <script>
+    const DEFAULT_STEPS = [
+      { topic: "01. Blank Slate", title: "Show empty directory", cmd: "ls -la", pause: "PAUSE 1.5s — Calm smile", notes: "No slides today. We’re starting with an empty directory and building this live." },
+      { topic: "02. Core Primitive", title: "Inspect minimal config", cmd: "cat config.yaml", pause: "PAUSE 2.5s — Let audience read", notes: "Here’s the smallest config that actually works—fifteen lines you can read in five seconds." },
+      { topic: "03. Deploy", title: "Apply config", cmd: "acme deploy -f config.yaml", pause: "WAIT for green Ready line", notes: "Under two hundred milliseconds. No manual networking, no glue scripts." },
+      { topic: "04. Break It", title: "Simulate packet drop", cmd: "acme chaos --drop-traffic 50%", pause: "PAUSE 2s — Watch retries", notes: "Anybody can show a happy path on stage. Let’s pull the plug and watch how it handles trouble." }
+    ];
+
+    const STORAGE_KEY = "stageglass_md_session_v1";
+    let sessionTitle = "Live Demo Cockpit";
+    let steps = DEFAULT_STEPS;
+    let activeIdx = 0;
+
+    // Load previously dropped Markdown session if present
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved.steps) && saved.steps.length > 0) {
+        sessionTitle = saved.title || sessionTitle;
+        steps = saved.steps;
+      }
+    } catch (e) {}
+
+    const stepList = document.getElementById("stepList");
+    const spokenScript = document.getElementById("spokenScript");
+    const pauseCue = document.getElementById("pauseCue");
+    const stepCounter = document.getElementById("stepCounter");
+    const sessionTitleEl = document.getElementById("sessionTitle");
+
+    /**
+     * Parses Markdown format:
+     * # Session Title
+     * ## Topic | Step Title
+     * ```bash
+     * command
+     * ```
+     * > Pause cue
+     * Spoken script paragraph(s)
+     */
+    function parseDemoMarkdown(mdText) {
+      const lines = mdText.replace(/\r\n/g, "\n").split("\n");
+      let parsedTitle = "Live Demo Cockpit";
+      const parsedSteps = [];
+      let current = null;
+      let inCodeBlock = false;
+      let codeLines = [];
+      let noteLines = [];
+
+      function finalizeStep() {
+        if (!current) return;
+        current.cmd = codeLines.join("\n").trim();
+        current.notes = noteLines.join(" ").trim() || "(No speaker notes for this step)";
+        parsedSteps.push(current);
+        current = null;
+        codeLines = [];
+        noteLines = [];
+      }
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+
+        if (trimmed.startsWith("```")) {
+          inCodeBlock = !inCodeBlock;
+          continue;
+        }
+
+        if (inCodeBlock) {
+          codeLines.push(line);
+          continue;
+        }
+
+        if (trimmed.startsWith("# ") && !trimmed.startsWith("## ")) {
+          parsedTitle = trimmed.slice(2).trim();
+          continue;
+        }
+
+        if (trimmed.startsWith("## ")) {
+          finalizeStep();
+          const heading = trimmed.slice(3).trim();
+          const parts = heading.split("|").map(s => s.trim());
+          current = {
+            topic: parts.length > 1 ? parts[0] : `Step ${String(parsedSteps.length + 1).padStart(2, "0")}`, title: parts.length > 1 ? parts.slice(1).join(" \vert{} ") : parts[0], cmd: "", pause: "", notes: "" }; continue; }  if (!current) continue;  if (trimmed.startsWith(">")) { current.pause = trimmed.replace(/^>\s*/, "").trim(); continue; }  if (trimmed.length > 0) { noteLines.push(trimmed); } }  finalizeStep(); return { title: parsedTitle, steps: parsedSteps }; }  function applyMarkdownText(mdText) { const parsed = parseDemoMarkdown(mdText); if (parsed.steps.length === 0) { alert("No '## Step' headings found in the Markdown file."); return; } sessionTitle = parsed.title; steps = parsed.steps; localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: sessionTitle, steps })); setActiveStep(0, true); }  function setActiveStep(idx, copyCmd = true) { activeIdx = idx; if (copyCmd && steps[activeIdx]?.cmd) { navigator.clipboard?.writeText(steps[activeIdx].cmd); } renderSteps(); const activeCard = stepList.querySelector(`[data-step-idx="${activeIdx}"]`);
+      activeCard?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderSteps() {
+      sessionTitleEl.textContent = sessionTitle;
+      stepList.innerHTML = "";
+      steps.forEach((s, i) => {
+        const div = document.createElement("div");
+        div.className = "step-card" + (i === activeIdx ? " active" : "");
+        div.dataset.stepIdx = i;
+        div.innerHTML = `
+          <div class="step-header-row">
+            <div class="step-title">${escapeHtml(s.title)}</div>
+            <div class="step-tag">${escapeHtml(s.topic)}</div>
+          </div>
+          ${s.cmd ? `<div class="cmd-box">$ ${escapeHtml(s.cmd)}</div>` : ""}
+        `;
+        div.onclick = () => setActiveStep(i, true);
+        stepList.appendChild(div);
+
+        if (i < steps.length - 1) {
+          const arrow = document.createElement("div");
+          arrow.className = "step-connector" + (i === activeIdx ? " from-active" : "");
+          arrow.innerHTML = `
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v15m0 0l-5-5m5 5l5-5" />
+            </svg>
+          `;
+          stepList.appendChild(arrow);
+        }
+      });
+
+      const current = steps[activeIdx];
+      spokenScript.textContent = `“${current.notes}”`;
+      if (current.pause) {
+        pauseCue.style.display = "inline-flex";
+        pauseCue.textContent = current.pause;
+      } else {
+        pauseCue.style.display = "none";
+      }
+      stepCounter.textContent = `${activeIdx + 1} /${steps.length}`;
+    }
+
+    // Drag-and-Drop & File Picker Wiring
+    const dropOverlay = document.getElementById("dropOverlay");
+    let dragDepth = 0;
+
+    window.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragDepth++;
+      dropOverlay.classList.add("visible");
+    });
+
+    window.addEventListener("dragover", (e) => {
+      e.preventDefault();
+    });
+
+    window.addEventListener("dragleave", (e) => {
+      e.preventDefault();
+      dragDepth--;
+      if (dragDepth <= 0) {
+        dragDepth = 0;
+        dropOverlay.classList.remove("visible");
+      }
+    });
+
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      dropOverlay.classList.remove("visible");
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => applyMarkdownText(ev.target.result);
+      reader.readAsText(file);
+    });
+
+    const mdFileInput = document.getElementById("mdFileInput");
+    document.getElementById("loadMdBtn").addEventListener("click", () => mdFileInput.click());
+    mdFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => applyMarkdownText(ev.target.result);
+      reader.readAsText(file);
+      mdFileInput.value = "";
+    });
+
+    // Keyboard navigation (capture phase so xterm.js doesn't swallow Alt + Arrows)
+    window.addEventListener("keydown", (e) => {
+      if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowRight")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveStep(Math.min(steps.length - 1, activeIdx + 1), true);
+      } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowLeft")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveStep(Math.max(0, activeIdx - 1), true);
+      }
+    }, true);
+
+    document.fonts.load('18px "StageNerdFont"').then(() => {
+      const term = new Terminal({
+        fontFamily: '"StageNerdFont", "JetBrains Mono", monospace',
+        fontSize: 18,
+        theme: { background: '#000000' },
+        cursorBlink: true
+      });
+      const fitAddon = new FitAddon.FitAddon();
+      term.loadAddon(fitAddon);
+      term.open(document.getElementById('terminal'));
+      fitAddon.fit();
+
+      const ws = new WebSocket('ws://localhost:7681/ws', ['tty']);
+      ws.binaryType = 'arraybuffer';
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+
+      ws.onopen = () => {
+        document.getElementById('wsStatus').innerHTML = '<span class="status-dot"></span><span>Synced (Nerd Font Active)</span>';
+        ws.send(encoder.encode(JSON.stringify({ AuthToken: "", columns: term.cols, rows: term.rows })));
+      };
+
+      ws.onmessage = (ev) => {
+        const data = new Uint8Array(ev.data);
+        const type = String.fromCharCode(data[0]);
+        if (type === '0') term.write(decoder.decode(data.subarray(1)));
+      };
+
+      term.onData((data) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(encoder.encode('0' + data));
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        fitAddon.fit();
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(encoder.encode('1' + JSON.stringify({ columns: term.cols, rows: term.rows })));
+        }
+      });
+    });
+
+    renderSteps();
+  </script>
+</body>
+</html>

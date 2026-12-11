@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SESSION="demo"
+TTYD_PORT=7681
+HTTP_PORT=8000
+COCKPIT_DIR="$HOME/Desktop/cockpit"
+
+# Clean up any leftover background processes on exit
+cleanup() {
+  echo ""
+  echo "Stopping background ttyd and HTTP servers..."
+  kill "${TTYD_PID:-}" "${HTTP_PID:-}" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+# 1. Start or reset the detached audience tmux session with clean formatting
+tmux kill-session -t "$SESSION" 2>/dev/null || true
+tmux new-session -d -s "$SESSION" -c "$COCKPIT_DIR"
+tmux set-option -g window-size largest
+tmux set-option -g status off
+
+# 2. Start backstage ttyd server attached to the demo session
+ttyd -p "$TTYD_PORT" -W tmux attach-session -t "$SESSION" > /tmp/ttyd-demo.log 2>&1 &
+TTYD_PID=$!
+
+# 3. Start local HTTP server so @font-face loads JetBrainsMonoNerdFontMono-Regular.ttf
+python3 -m http.server "$HTTP_PORT" --directory "$COCKPIT_DIR" > /tmp/http-demo.log 2>&1 &
+HTTP_PID=$!
+
+# Open the cockpit in your default browser (comment out if you prefer opening manually)
+sleep 0.5
+open "http://localhost:${HTTP_PORT}/cockpit.html"
+
+# 4. Clear and attach current Ghostty window as the clean audience-facing terminal
+tmux send-keys -t "$SESSION" "clear" C-m
+exec tmux attach-session -t "$SESSION"
