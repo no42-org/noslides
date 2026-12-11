@@ -1,8 +1,12 @@
 <!DOCTYPE html>
+<!--
+  Copyright 2026 Ronny Trommer <ronny@no42.org>
+  SPDX-License-Identifier: Apache-2.0
+-->
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <title>StageGlass Cockpit — Live Terminal</title>
+  <title>noslides</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -10,7 +14,7 @@
   <style>
     @font-face {
       font-family: 'StageNerdFont';
-      src: url('./JetBrainsMonoNerdFontMono-Regular.ttf') format('truetype');
+      src: url('./fonts/JetBrainsMonoNerdFontMono-Regular.ttf') format('truetype');
       font-weight: normal;
       font-style: normal;
     }
@@ -463,7 +467,7 @@
       { topic: "04. Break It", title: "Simulate packet drop", cmd: "acme chaos --drop-traffic 50%", pause: "PAUSE 2s — Watch retries", notes: "Anybody can show a happy path on stage. Let’s pull the plug and watch how it handles trouble." }
     ];
 
-    const STORAGE_KEY = "stageglass_md_session_v1";
+    const STORAGE_KEY = "noslides_md_session_v1";
     let sessionTitle = "Live Demo Cockpit";
     let steps = DEFAULT_STEPS;
     let activeIdx = 0;
