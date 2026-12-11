@@ -22,12 +22,13 @@ tmux new-session -d -s "$SESSION" -c "$PROJECT_DIR"
 tmux set-option -g window-size largest
 tmux set-option -g status off
 
-# 2. Start backstage ttyd server attached to the demo session
-ttyd -p "$TTYD_PORT" -W tmux attach-session -t "$SESSION" > /tmp/ttyd-demo.log 2>&1 &
+# 2. Start backstage ttyd server attached to the demo session.
+# Loopback only: ttyd -W hands a writable shell to whoever can reach the port.
+ttyd -p "$TTYD_PORT" -i lo0 -W tmux attach-session -t "$SESSION" > /tmp/ttyd-demo.log 2>&1 &
 TTYD_PID=$!
 
 # 3. Start local HTTP server so @font-face loads JetBrainsMonoNerdFontMono-Regular.ttf
-python3 -m http.server "$HTTP_PORT" --directory "$PROJECT_DIR" > /tmp/http-demo.log 2>&1 &
+python3 -m http.server "$HTTP_PORT" --bind 127.0.0.1 --directory "$PROJECT_DIR" > /tmp/http-demo.log 2>&1 &
 HTTP_PID=$!
 
 # Open the cockpit in your default browser (comment out if you prefer opening manually)
