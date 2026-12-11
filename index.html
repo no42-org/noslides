@@ -1501,9 +1501,25 @@
       image.src = `data:image/jpeg;base64,${frame.jpegBase64}`;
     }
 
-    const audienceAddress = new URLSearchParams(location.hash.slice(1)).get("browser");
-    const audience = audienceAddress
-      ? createAudienceBrowser(new WebSocket(audienceAddress), {
+    /**
+     * Returns a WebSocket to the debugging address in the page's `#browser=`
+     * fragment, or null when there is none or it is no WebSocket address.
+     */
+    function audienceSocket() {
+      const address = new URLSearchParams(location.hash.slice(1)).get("browser");
+      if (!address) return null;
+      // A malformed address costs only the audience browser, never the cockpit.
+      try {
+        return new WebSocket(address);
+      } catch (e) {
+        console.error(`No audience browser: ${e.message}`);
+        return null;
+      }
+    }
+
+    const socket = audienceSocket();
+    const audience = socket
+      ? createAudienceBrowser(socket, {
           onFrame: (jpegBase64, page) => {
             nextFrame = { jpegBase64, page };
             if (!decodingFrame) drawNextFrame();
