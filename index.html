@@ -1336,17 +1336,15 @@
       window.__noslidesPointer = true;
       const svg = "http://www.w3.org/2000/svg";
       const pointer = document.createElementNS(svg, "svg");
-      pointer.setAttribute("width", "18");
-      pointer.setAttribute("height", "26");
       const arrow = document.createElementNS(svg, "path");
-      arrow.setAttribute("d", "M1 1V21L6 16.5L9.5 24.5L12.5 23.2L9 15.5H15.5Z");
-      arrow.setAttribute("fill", "#fff");
-      arrow.setAttribute("stroke", "#000");
-      arrow.setAttribute("stroke-width", "1.5");
-      arrow.setAttribute("stroke-linejoin", "round");
+      // The tip is at (0, 0), the point of the mouse event.
+      arrow.setAttribute("d", "M0 0V20L5 15.5L8.5 23.5L11.5 22.2L8 14.5H14.5Z");
+      // Inline style properties beat the page's own rules for svg and path.
+      Object.assign(arrow.style, { fill: "#fff", stroke: "#000", strokeWidth: "1.5px", strokeLinejoin: "round" });
       pointer.append(arrow);
       Object.assign(pointer.style, {
-        position: "fixed", left: "0", top: "0", zIndex: "2147483647", pointerEvents: "none", display: "none",
+        position: "fixed", left: "0", top: "0", margin: "0", width: "16px", height: "25px", overflow: "visible",
+        zIndex: "2147483647", pointerEvents: "none", transition: "none", display: "none",
       });
       addEventListener("mousemove", (e) => {
         pointer.style.transform = "translate(" + e.clientX + "px, " + e.clientY + "px)";

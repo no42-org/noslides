@@ -261,7 +261,9 @@ Expected output includes:
 - Google Chrome only for the audience browser. Chromium, Brave, Edge, Firefox and Safari are not supported.
 - One page. The cockpit closes every other window or tab that opens in the audience browser. That covers pop-ups, links that open a new window, and the new-tab window Chrome opens when you click its Dock icon.
 - The audience terminal cannot be in native full screen. macOS keeps a full-screen window in its own Space, and the audience browser cannot be raised over it. Use a normal or maximised window.
-- The audience sees a pointer drawn by the page, not the macOS cursor. It hides while the mouse is over an embedded frame from the same site. Over a frame from another site it stays where the mouse left the page, because Chrome tells the page nothing.
+- The audience sees a pointer that the cockpit draws in the page, not the macOS cursor. It hides while the mouse is over an embedded frame from the same site. Over a frame from another site it stays where the mouse left the page, because Chrome tells the page nothing.
+- The pointer is hidden behind content the page puts in the browser's top layer, such as a modal dialog, a popover or a full-screen video.
+- A page that hydrates the whole document with React 18 reports a hydration error if the mouse moves before hydration. React then renders the page again and it keeps working. React 19 is not affected.
 - Native dialogs are not mirrored: file pickers, print and `alert()`.
 - The clipboard between the cockpit and the audience browser, composed text input and audio do not work.
 - `--browser` has not been run on two displays by anyone yet.
