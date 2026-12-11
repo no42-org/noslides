@@ -1065,6 +1065,24 @@
       return `${scheme}//${page.host}${page.pathname.replace(/\/$/, "")}/ws`;
     }
 
+    /**
+     * Returns the rhythm for typing `text`: one wait in milliseconds per
+     * character, to let pass before that character is sent. The waits are
+     * uneven, longer where a word or a part of a pipeline begins, and never
+     * add up to more than 3 seconds. `random` stands in for Math.random.
+     */
+    function keystrokeDelays(text, random) {
+      const chars = [...text];
+      const delays = chars.map((_, i) => {
+        const startsPart = i > 0 && " |;&".includes(chars[i - 1]);
+        return 30 + random() * 80 + (startsPart ? random() * 150 : 0);
+      });
+      const total = delays.reduce((a, b) => a + b, 0);
+      return total > 3000 ? delays.map((delay) => delay * 3000 / total) : delays;
+    }
+
+    function createTypist(send, random = Math.random) {}
+
     // Wait for the font so xterm.js measures the right cell size. A failed font
     // download must not cost the terminal, so a rejection is ignored.
     const terminalReady = document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {

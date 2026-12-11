@@ -30,6 +30,7 @@ const { timerMinutes, restoredTimer, timerToggled, timerView } = pageFunctions(
   ["timerMinutes", "restoredTimer", "timerElapsedMs", "timerToggled", "timerView"],
   "const TIMER_KEY",
 );
+const { keystrokeDelays, createTypist } = pageFunctions(["keystrokeDelays", "createTypist"], "// Wait for the font");
 
 const example = read("examples/demo.md");
 
@@ -210,4 +211,39 @@ test("an unusable stored timer is replaced by a fresh 30 minute one", () => {
   for (const unusable of [null, [], "x", { minutes: 30 }, { ...freshTimer(), minutes: "30" }, { ...freshTimer(), minutes: 2.5 }, { ...freshTimer(), mode: "up" }]) {
     assert.deepEqual(restoredTimer(unusable), freshTimer(30), JSON.stringify(unusable));
   }
+});
+
+/** Returns a repeatable stand-in for Math.random. */
+function seededRandom(seed) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
+
+test("every character of a command gets its own delay", () => {
+  assert.equal(keystrokeDelays("ls -la", seededRandom(1)).length, 6);
+  assert.equal(keystrokeDelays("echo 😀", seededRandom(1)).length, 6);
+  assert.deepEqual(keystrokeDelays("", seededRandom(1)), []);
+});
+
+test("a key takes 30 to 110 ms, and up to 150 ms more after a space, |, ; or &", () => {
+  const text = "cat a.yaml | grep -v x; ls && pwd";
+  const chars = [...text];
+  keystrokeDelays(text, seededRandom(7)).forEach((delay, i) => {
+    const afterBreak = i > 0 && " |;&".includes(chars[i - 1]);
+    assert.ok(delay >= 30 && delay <= (afterBreak ? 260 : 110), `delay ${delay} at ${i}`);
+  });
+  assert.deepEqual(keystrokeDelays("ab", () => 0), [30, 30]);
+});
+
+test("a long command is typed in 3 seconds", () => {
+  const delays = keystrokeDelays("x".repeat(500), seededRandom(3));
+  assert.ok(Math.abs(sum(delays) - 3000) < 1e-6);
+});
+
+test("two runs of one command do not look the same", () => {
+  assert.notDeepEqual(keystrokeDelays("ls -la", seededRandom(1)), keystrokeDelays("ls -la", seededRandom(2)));
 });
