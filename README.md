@@ -41,7 +41,8 @@ On top of the result above:
 
 - A small Chrome window opens on a blank start page, without tabs and address bar. Move it to the projector once and size it as you like.
 - The cockpit shows a **Terminal | Browser** toggle in its header.
-- The cockpit runs in any browser, Chrome included. The script finds your cockpit browser by watching which app comes to the front after `open`.
+- The cockpit can run in any browser. The script finds your cockpit browser by watching which app comes to the front after `open`.
+- If Google Chrome is your default browser, start it before the demo. With no other Chrome running, macOS may open the cockpit in the audience Chrome, and the start fails.
 - The audience Chrome keeps its own profile in `~/Library/Application Support/noslides/chrome-profile`. Sign-ins made there survive between demos. It does not share the sign-ins of your normal Chrome.
 - If the audience Chrome of an earlier run is still open, the start fails with a message that says to quit it.
 - The script exits before it starts anything if Chrome is missing.
@@ -52,7 +53,9 @@ Detach from tmux or exit its shell to stop the demo.
 The script then stops its background ttyd server.
 After a detach the tmux session `demo` keeps running until the next start replaces it.
 
-Tested on macOS.
+Tested on macOS without `--browser`.
+Parts of `--browser` were tried one by one, but a full run has not been tested end to end yet.
+Chrome as the default browser has not been tested with `--browser` either.
 The audience browser has not been run on two displays yet.
 The script calls **`open`** to launch the browser, so on Linux change that line to `xdg-open`.
 
