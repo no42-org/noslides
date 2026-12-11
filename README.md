@@ -139,6 +139,7 @@ The clipboard icon always shows the terminal and does not open the step's URL ag
 A step with a URL shows the address on its card.
 Without an audience browser the card shows the address and nothing switches.
 The cockpit shows the terminal when it loads.
+A reload of the cockpit tab keeps the view you were in and leaves the projector alone.
 
 Moving to a step copies its command to the clipboard.
 Paste it into the terminal when you are ready to run it, or let the clipboard icon do it.

@@ -1586,6 +1586,23 @@
       terminalReady.then(({ typist }) => typist.send(data));
     }
 
+    // Session storage, so the view survives a reload of this tab only.
+    const STAGE_KEY = "noslides_stage_v1";
+
+    /**
+     * Shows `name`, "terminal" or "browser", in the main pane only and
+     * remembers it for a reload of this tab. The projector and the keyboard
+     * stay as they are. Only for a cockpit with an audience browser.
+     */
+    function showInPane(name) {
+      stage = name;
+      terminalZone.dataset.stage = name;
+      for (const button of document.querySelectorAll(".stage-btn")) {
+        button.classList.toggle("active", button.dataset.stage === name);
+      }
+      sessionStorage.setItem(STAGE_KEY, name);
+    }
+
     /**
      * Shows `name`, "terminal" or "browser", in the main pane, brings the
      * matching window to the front on the projector and gives the keyboard
@@ -1594,11 +1611,7 @@
      */
     function showStage(name) {
       if (name === stage) return;
-      stage = name;
-      terminalZone.dataset.stage = name;
-      for (const button of document.querySelectorAll(".stage-btn")) {
-        button.classList.toggle("active", button.dataset.stage === name);
-      }
+      showInPane(name);
       // Raising a window makes its app the active one, and the keyboard goes
       // with it. So every switch ends by handing the keyboard back to the
       // cockpit.
@@ -1640,6 +1653,9 @@
     }
 
     if (audience) {
+      // A reload leaves the projector as it was, so the pane must match it.
+      // Otherwise the next switch to that view would look like no change.
+      showInPane(sessionStorage.getItem(STAGE_KEY) ?? "terminal");
       document.getElementById("stageToggle").hidden = false;
       for (const button of document.querySelectorAll(".stage-btn")) {
         // Keep the focus where it is, so a click on the view already shown
