@@ -58,7 +58,7 @@ Every paragraph line of the step is joined into one talk track.
 | Element | Becomes | Required |
 | --- | --- | --- |
 | `# Heading` | Session title in the header | no, defaults to `Live Demo Cockpit` |
-| `Duration: 30m` above the first step | The talk length for the timer, in minutes | no |
+| `Duration: 30m` above the first step | The talk length for the timer, in whole minutes from 1 to 999. The `m` is optional. | no |
 | `## Topic \| Step title` | One step in the runbook | yes, at least one |
 | `## Step title` | A step with the topic `Step 01`, `Step 02` and so on | |
 | Fenced code block | The step's command | no |
@@ -98,9 +98,13 @@ The timer sits above the runbook.
 
 The display turns amber for the last two minutes.
 At zero it turns red and counts the overtime, for example `+01:12 OVER`.
+With time elapsed showing, it stays on the elapsed time and turns red.
 
 A demo script with a `Duration:` line sets the length when you load it.
+Loading a script with the length already set leaves a running timer alone.
 The timer survives a page reload, also while it runs.
+
+After each click on a timer control the keyboard goes back to the terminal.
 
 ## How it works
 
@@ -139,7 +143,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 21
+ℹ pass 25
 ℹ fail 0
 ```
 
