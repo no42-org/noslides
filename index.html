@@ -540,7 +540,7 @@
           const parts = heading.split("|").map(s => s.trim());
           current = {
             topic: parts.length > 1 ? parts[0] : `Step ${String(parsedSteps.length + 1).padStart(2, "0")}`,
-            title: parts.length > 1 ? parts.slice(1).join(" \vert{} ") : parts[0],
+            title: parts.length > 1 ? parts.slice(1).join(" | ") : parts[0],
             cmd: "",
             pause: "",
             notes: ""

@@ -41,6 +41,13 @@ test("numbers a heading without a pipe", () => {
   assert.equal(step.title, "Deploy");
 });
 
+test("keeps extra pipes in the step title", () => {
+  const [step] = parseDemoMarkdown("## A | B | C\n").steps;
+
+  assert.equal(step.topic, "A");
+  assert.equal(step.title, "B | C");
+});
+
 test("accepts CRLF line endings", () => {
   assert.deepEqual(
     parseDemoMarkdown(example.replaceAll("\n", "\r\n")),
