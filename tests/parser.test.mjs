@@ -25,7 +25,10 @@ function pageFunctions(names, nextCode) {
 }
 
 const { webAddress, parseDemoMarkdown } = pageFunctions(["webAddress", "parseDemoMarkdown"], "function applyMarkdownText(");
-const { stageForStep, pagePoint, protocolKey } = pageFunctions(["stageForStep", "pagePoint", "protocolKey"], "// Wait for the font");
+const { stageForStep, pagePoint, protocolKey, createAudienceBrowser } = pageFunctions(
+  ["stageForStep", "pagePoint", "protocolKey", "createAudienceBrowser"],
+  "// Wait for the font",
+);
 const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
 const { timerMinutes, restoredTimer, timerToggled, timerView } = pageFunctions(
   ["timerMinutes", "restoredTimer", "timerElapsedMs", "timerToggled", "timerView"],
@@ -367,4 +370,107 @@ test("an empty command sends nothing", (t) => {
   elapse(3000);
   typist.send("x");
   assert.deepEqual(sent, ["x"]);
+});
+
+/**
+ * Returns a stand-in for Chrome's debugging socket, already open and
+ * attached: `sent` lists the messages the module sent, `chrome(message)`
+ * delivers one from Chrome, and `seen` records the module's callbacks.
+ */
+function attachedAudienceBrowser() {
+  const sent = [];
+  const seen = { frames: [], addresses: [], gone: 0 };
+  const socket = { send: (text) => sent.push(JSON.parse(text)) };
+  const browser = createAudienceBrowser(socket, {
+    onFrame: (data, page) => seen.frames.push([data, page]),
+    onAddress: (url) => seen.addresses.push(url),
+    onGone: () => seen.gone++,
+  });
+  const chrome = (message) => socket.onmessage({ data: JSON.stringify(message) });
+  const answer = (method, result) => chrome({ id: sent.findLast((m) => m.method === method).id, result });
+  return { sent, seen, socket, browser, chrome, answer };
+}
+
+function attach(t) {
+  t.socket.onopen();
+  t.answer("Target.getTargets", { targetInfos: [{ type: "service_worker", targetId: "W" }, { type: "page", targetId: "P", url: "about:blank" }] });
+  t.answer("Target.attachToTarget", { sessionId: "S" });
+}
+
+const methods = (sent) => sent.map((m) => m.method);
+
+test("the module attaches to the page and starts the picture", () => {
+  const t = attachedAudienceBrowser();
+  attach(t);
+  assert.deepEqual(methods(t.sent), ["Target.getTargets", "Target.attachToTarget", "Page.enable", "Page.startScreencast"]);
+  assert.deepEqual(t.sent[1].params, { targetId: "P", flatten: true });
+  assert.deepEqual(t.sent[3].params, { format: "jpeg", quality: 80 });
+  assert.ok(t.sent.slice(2).every((m) => m.sessionId === "S"));
+  assert.deepEqual(t.seen.addresses, ["about:blank"]);
+});
+
+test("every frame is reported with the page size and acknowledged", () => {
+  const t = attachedAudienceBrowser();
+  attach(t);
+  t.chrome({ method: "Page.screencastFrame", sessionId: "S", params: { data: "JPEG", sessionId: 7, metadata: { deviceWidth: 1280, deviceHeight: 768 } } });
+  assert.deepEqual(t.seen.frames, [["JPEG", { width: 1280, height: 768 }]]);
+  assert.deepEqual(t.sent.at(-1).params, { sessionId: 7 });
+  assert.equal(t.sent.at(-1).method, "Page.screencastFrameAck");
+});
+
+test("the address follows the top frame only", () => {
+  const t = attachedAudienceBrowser();
+  attach(t);
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "F", url: "https://a.example/" } } });
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "G", parentId: "F", url: "https://ad.example/" } } });
+  assert.deepEqual(t.seen.addresses, ["about:blank", "https://a.example/"]);
+});
+
+test("navigation and input become protocol messages on the page's session", () => {
+  const t = attachedAudienceBrowser();
+  attach(t);
+  const from = t.sent.length;
+  t.browser.open("https://a.example/");
+  t.browser.back();
+  t.browser.reload();
+  t.browser.mouse({ type: "mousePressed", x: 200, y: 100, button: "left", clickCount: 1 });
+  t.browser.key({ type: "keyDown", key: "a", text: "a" });
+  const messages = t.sent.slice(from);
+  assert.deepEqual(methods(messages), ["Page.navigate", "Runtime.evaluate", "Page.reload", "Input.dispatchMouseEvent", "Input.dispatchKeyEvent"]);
+  assert.deepEqual(messages[0].params, { url: "https://a.example/" });
+  assert.deepEqual(messages[1].params, { expression: "history.back()" });
+  assert.deepEqual(messages[3].params, { type: "mousePressed", x: 200, y: 100, button: "left", clickCount: 1 });
+  assert.ok(messages.every((m) => m.sessionId === "S"));
+});
+
+test("a URL opened before the page is attached opens once it is", () => {
+  const t = attachedAudienceBrowser();
+  t.browser.open("https://a.example/");
+  assert.deepEqual(t.sent, []);
+  attach(t);
+  assert.deepEqual(t.sent.at(-1).params, { url: "https://a.example/" });
+});
+
+test("raising resolves when Chrome has answered", async () => {
+  const t = attachedAudienceBrowser();
+  attach(t);
+  let raised = false;
+  const done = t.browser.raise().then(() => { raised = true; });
+  await Promise.resolve();
+  assert.equal(raised, false);
+  t.answer("Page.bringToFront", {});
+  await done;
+  assert.equal(raised, true);
+});
+
+test("a closed audience browser is reported once and then ignored", async () => {
+  const t = attachedAudienceBrowser();
+  attach(t);
+  t.socket.onclose();
+  assert.equal(t.seen.gone, 1);
+  const from = t.sent.length;
+  t.browser.open("https://a.example/");
+  t.browser.mouse({ type: "mouseMoved", x: 1, y: 1 });
+  await t.browser.raise();
+  assert.equal(t.sent.length, from);
 });

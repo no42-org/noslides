@@ -1182,6 +1182,101 @@
         : { type: "rawKeyDown", ...params };
     }
 
+    /**
+     * Drives the audience Chrome over `socket`, a WebSocket to its
+     * browser-level debugging address, and returns
+     * `{ open(url), back(), reload(), mouse(params), key(params), raise() }`.
+     * `onFrame(jpegBase64, { width, height })` gets each new picture of the
+     * page and the page's size in CSS pixels. `onAddress(url)` gets the
+     * page's address, first on attach and then on every top-level navigation.
+     * `onGone()` runs once when the connection closes.
+     * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
+     * page CSS pixels. `key` takes the result of `protocolKey`.
+     * Every method may be called at any time. Calls made before the module
+     * has attached to the page are sent once it has. Calls after the
+     * connection closed do nothing. `raise()` brings the audience window to
+     * the front and resolves when Chrome has answered, or at once when the
+     * connection is closed.
+     * This is the only code that knows protocol method names. It sets the
+     * socket's `onopen`, `onmessage` and `onclose`.
+     */
+    function createAudienceBrowser(socket, { onFrame, onAddress, onGone }) {
+      let lastId = 0;
+      let sessionId = null;
+      let closed = false;
+      const answers = new Map(); // message id -> callback for Chrome's answer
+      const waiting = []; // sends held back until the page is attached
+      const unanswered = new Set(); // resolvers of command promises, released on close
+
+      function send(method, params, session, onAnswer = () => {}) {
+        const id = ++lastId;
+        const message = { id, method, params };
+        if (session) message.sessionId = session;
+        answers.set(id, onAnswer);
+        socket.send(JSON.stringify(message));
+      }
+
+      // Sends `method` on the page's session, or holds it until there is one.
+      // Returns a promise for Chrome's answer, empty once the connection is closed.
+      function command(method, params = {}) {
+        if (closed) return Promise.resolve();
+        return new Promise((resolve) => {
+          const done = (answer) => {
+            unanswered.delete(done);
+            resolve(answer);
+          };
+          unanswered.add(done);
+          if (sessionId) send(method, params, sessionId, done);
+          else waiting.push(() => command(method, params).then(done));
+        });
+      }
+
+      function attach() {
+        send("Target.getTargets", {}, null, ({ result }) => {
+          const target = result.targetInfos.find((info) => info.type === "page");
+          send("Target.attachToTarget", { targetId: target.targetId, flatten: true }, null, (attached) => {
+            sessionId = attached.result.sessionId;
+            onAddress(target.url);
+            send("Page.enable", {}, sessionId);
+            send("Page.startScreencast", { format: "jpeg", quality: 80 }, sessionId);
+            waiting.splice(0).forEach((run) => run());
+          });
+        });
+      }
+
+      socket.onopen = attach;
+      socket.onmessage = (event) => {
+        const message = JSON.parse(event.data);
+        if (message.id) {
+          answers.get(message.id)?.(message);
+          answers.delete(message.id);
+        } else if (message.method === "Page.screencastFrame") {
+          const { data, sessionId: frameId, metadata } = message.params;
+          onFrame(data, { width: metadata.deviceWidth, height: metadata.deviceHeight });
+          command("Page.screencastFrameAck", { sessionId: frameId });
+        } else if (message.method === "Page.frameNavigated" && !message.params.frame.parentId) {
+          onAddress(message.params.frame.url);
+        }
+      };
+      socket.onclose = () => {
+        if (closed) return;
+        closed = true;
+        waiting.splice(0).forEach((run) => run());
+        answers.clear();
+        unanswered.forEach((resolve) => resolve());
+        onGone();
+      };
+
+      return {
+        open: (url) => void command("Page.navigate", { url }),
+        back: () => void command("Runtime.evaluate", { expression: "history.back()" }),
+        reload: () => void command("Page.reload"),
+        mouse: (params) => void command("Input.dispatchMouseEvent", params),
+        key: (params) => void command("Input.dispatchKeyEvent", params),
+        raise: () => command("Page.bringToFront").then(() => {}),
+      };
+    }
+
     // Wait for the font so xterm.js measures the right cell size. A failed font
     // download must not cost the terminal, so a rejection is ignored.
     const terminalReady = document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {
