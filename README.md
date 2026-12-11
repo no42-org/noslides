@@ -9,7 +9,8 @@ The name is a nod to Kelsey Hightower's [nocode](https://github.com/kelseyhighto
 
 ## Start a demo
 
-Install the prerequisites, then run **`./start-demo.sh`** from a clone of this repository.
+Install tmux, ttyd and Python 3, then run **`./start-demo.sh`** from a clone of this repository.
+The cockpit runs in any current browser.
 
 ```sh
 brew install tmux ttyd python
@@ -21,12 +22,13 @@ cd noslides
 Expected result:
 
 - The terminal you started it in becomes the audience terminal. Put this window on the projector.
-- The browser opens the cockpit at `http://localhost:8000/`. Keep it on your own screen.
+- The browser opens the cockpit at `http://localhost:8000/`, followed by a `#` and a secret path. Keep it on your own screen.
 - The status pill in the cockpit header reads `Synced (Nerd Font Active)`.
 - Typing in either terminal shows up in both.
 
 Detach from tmux or exit its shell to stop the demo.
 The script then stops its two background servers.
+After a detach the tmux session `demo` keeps running until the next start replaces it.
 
 Tested on macOS.
 The script calls **`open`** to launch the browser, so on Linux change that line to `xdg-open`.
@@ -57,8 +59,10 @@ Every paragraph line of the step is joined into one talk track.
 | `## Topic \| Step title` | One step in the runbook | yes, at least one |
 | `## Step title` | A step with the topic `Step 01`, `Step 02` and so on | |
 | Fenced code block | The step's command | no |
-| `> Quote line` | The pause cue next to the talk track | no |
-| Any other text | The talk track | no |
+| `> Quote line` | The pause cue next to the talk track. The last one in a step wins. | no |
+| Any other text in a step | The talk track | no |
+
+A fenced code block above the first step is ignored.
 
 ## Load a demo script
 
@@ -74,8 +78,9 @@ The cockpit keeps the loaded script in the browser's local storage, so it surviv
 | `Alt` + `↑` or `Alt` + `←` | Previous step |
 | Click a step | Jump to that step |
 
-Selecting a step copies its command to the clipboard.
+Moving to a step copies its command to the clipboard.
 Paste it into the terminal when you are ready to run it.
+The step shown when the page loads is not copied until you select it.
 
 ## How it works
 
@@ -83,16 +88,16 @@ Paste it into the terminal when you are ready to run it.
 
 | Part | Detail |
 | --- | --- |
-| tmux session `demo` | The shared shell. An existing session with that name is replaced. |
-| ttyd on port `7681` | Serves the tmux session to the cockpit over a WebSocket. |
+| tmux session `demo` | The shared shell. An existing session with that name is replaced. The script also sets the global tmux options `status off` and `window-size largest`. |
+| ttyd on port `7681` | Serves the tmux session to the cockpit over a WebSocket, under a secret path that changes on every start. |
 | `python3 -m http.server` on port `8000` | Serves **`index.html`** and the font. |
 
 **`index.html`** is the whole cockpit: one file, no build step.
 It loads xterm.js and the Inter font from public CDNs, so the cockpit needs an internet connection.
 
 > **Warning:** The cockpit terminal is a writable shell with no password.
-> Both servers listen on the loopback interface only.
-> Do not change that on a shared network.
+> Two things protect it: both servers listen on the loopback interface only, and ttyd answers only under the secret path in the cockpit URL.
+> Do not share that URL, and do not change the binding on a shared network.
 
 ## Run the tests
 
@@ -103,10 +108,10 @@ They are tested with Node.js 26.
 node --test tests/
 ```
 
-Expected output ends with:
+Expected output includes:
 
 ```
-ℹ pass 6
+ℹ pass 9
 ℹ fail 0
 ```
 
