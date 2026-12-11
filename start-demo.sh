@@ -49,6 +49,16 @@ require_bundle_path() {
   esac
 }
 
+# Bind the cockpit's two view keys in every key table the audience terminal
+# may be in. Shell command $1 runs for SHOW_TERMINAL_KEY and $2 for
+# RETURN_KEYBOARD_KEY (see index.html). Binding again replaces the commands.
+bind_view_keys() {
+  for table in root copy-mode copy-mode-vi; do
+    tmux bind-key -T "$table" User0 run-shell -b "$1"
+    tmux bind-key -T "$table" User1 run-shell -b "$2"
+  done
+}
+
 if $BROWSER; then
   CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   if [ ! -x "$CHROME" ]; then
@@ -93,6 +103,18 @@ tmux new-session -d -s "$SESSION" -c "$PROJECT_DIR"
 tmux set-option -g window-size largest
 tmux set-option -g status off
 
+if $BROWSER; then
+  # A web page cannot raise another app's window. The cockpit sends these two
+  # key sequences over its terminal connection instead (SHOW_TERMINAL_KEY and
+  # RETURN_KEYBOARD_KEY in index.html). tmux catches them as user keys and runs
+  # the commands unseen, so nothing shows in the audience terminal.
+  # They are caught from the start. A switch before the apps are known does
+  # nothing then, where an unknown key would type into the shell.
+  tmux set-option -s 'user-keys[0]' $'\e[9001~'
+  tmux set-option -s 'user-keys[1]' $'\e[9002~'
+  bind_view_keys true true
+fi
+
 # 2. Start backstage ttyd server attached to the demo session. It also serves
 # the cockpit page (-I) and refuses WebSockets from any other origin (-O).
 # Loopback only: ttyd -W hands a writable shell to whoever can reach the port.
@@ -114,17 +136,7 @@ if $BROWSER; then
   done
   COCKPIT_APP="$FRONT_PATH"
   require_bundle_path "the cockpit's browser" "$COCKPIT_APP"
-
-  # A web page cannot raise another app's window. The cockpit sends these two
-  # key sequences over its terminal connection instead (SHOW_TERMINAL_KEY and
-  # RETURN_KEYBOARD_KEY in index.html). tmux catches them as user keys and runs
-  # the commands unseen, so nothing shows in the audience terminal.
-  tmux set-option -s 'user-keys[0]' $'\e[9001~'
-  tmux set-option -s 'user-keys[1]' $'\e[9002~'
-  for table in root copy-mode copy-mode-vi; do
-    tmux bind-key -T "$table" User0 run-shell -b "open -a '$TERMINAL_APP' && open -a '$COCKPIT_APP'"
-    tmux bind-key -T "$table" User1 run-shell -b "open -a '$COCKPIT_APP'"
-  done
+  bind_view_keys "open -a '$TERMINAL_APP' && open -a '$COCKPIT_APP'" "open -a '$COCKPIT_APP'"
 fi
 
 # 3. Clear and attach current Ghostty window as the clean audience-facing terminal
