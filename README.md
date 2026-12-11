@@ -164,7 +164,7 @@ Mouse moves, clicks and the scroll wheel on the picture act at the matching plac
 With the picture focused, key presses go to the page as well.
 Keys with **`Alt`** that the cockpit uses for itself stay with the cockpit.
 A key pressed with **`Cmd`** stays with the cockpit's own browser and does not reach the audience browser.
-If the audience browser closes, the picture stays in place and the cockpit says `Audience browser disconnected`.
+If the audience browser quits, its window closes or its page crashes, the picture stays in place and the cockpit says `Audience browser disconnected`.
 
 ## Keep time
 
@@ -250,7 +250,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 50
+ℹ pass 55
 ℹ fail 0
 ```
 
