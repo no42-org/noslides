@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
+# Copyright 2026 Ronny Trommer <ronny@no42.org>
+# SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 
 SESSION="demo"
 TTYD_PORT=7681
 HTTP_PORT=8000
-COCKPIT_DIR="$HOME/Desktop/cockpit"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Clean up any leftover background processes on exit
 cleanup() {
@@ -16,7 +18,7 @@ trap cleanup EXIT INT TERM
 
 # 1. Start or reset the detached audience tmux session with clean formatting
 tmux kill-session -t "$SESSION" 2>/dev/null || true
-tmux new-session -d -s "$SESSION" -c "$COCKPIT_DIR"
+tmux new-session -d -s "$SESSION" -c "$PROJECT_DIR"
 tmux set-option -g window-size largest
 tmux set-option -g status off
 
@@ -25,12 +27,12 @@ ttyd -p "$TTYD_PORT" -W tmux attach-session -t "$SESSION" > /tmp/ttyd-demo.log 2
 TTYD_PID=$!
 
 # 3. Start local HTTP server so @font-face loads JetBrainsMonoNerdFontMono-Regular.ttf
-python3 -m http.server "$HTTP_PORT" --directory "$COCKPIT_DIR" > /tmp/http-demo.log 2>&1 &
+python3 -m http.server "$HTTP_PORT" --directory "$PROJECT_DIR" > /tmp/http-demo.log 2>&1 &
 HTTP_PID=$!
 
 # Open the cockpit in your default browser (comment out if you prefer opening manually)
 sleep 0.5
-open "http://localhost:${HTTP_PORT}/cockpit.html"
+open "http://localhost:${HTTP_PORT}/"
 
 # 4. Clear and attach current Ghostty window as the clean audience-facing terminal
 tmux send-keys -t "$SESSION" "clear" C-m
