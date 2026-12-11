@@ -788,7 +788,7 @@
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
-    const PASTE_BUTTON = `<button class="cmd-paste" title="Paste into terminal" aria-label="Paste into terminal"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg></button>`;
+    const PASTE_BUTTON = `<button class="cmd-paste" title="Type into terminal" aria-label="Type into terminal"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg></button>`;
 
     function renderSteps() {
       sessionTitleEl.textContent = sessionTitle;
@@ -809,7 +809,7 @@
         div.querySelector(".cmd-paste")?.addEventListener("click", (e) => {
           e.stopPropagation();
           setActiveStep(i, true);
-          pasteIntoTerminal(s.cmd);
+          putOnCommandLine(s.cmd);
         });
         stepList.appendChild(div);
 
@@ -1065,6 +1065,63 @@
       return `${scheme}//${page.host}${page.pathname.replace(/\/$/, "")}/ws`;
     }
 
+    /**
+     * Returns the rhythm for typing `text`: one wait in milliseconds per
+     * character, to let pass before that character is sent. The waits are
+     * uneven, longer where a word or a part of a pipeline begins, and never
+     * add up to more than 3 seconds. `random` stands in for Math.random.
+     */
+    function keystrokeDelays(text, random) {
+      const chars = [...text];
+      const delays = chars.map((_, i) => {
+        const startsPart = i > 0 && " |;&".includes(chars[i - 1]);
+        return 30 + random() * 80 + (startsPart ? random() * 150 : 0);
+      });
+      const total = delays.reduce((a, b) => a + b, 0);
+      return total > 3000 ? delays.map((delay) => delay * 3000 / total) : delays;
+    }
+
+    /**
+     * Returns a typist: the one way input reaches `forward`, so that text
+     * being typed never mixes with other input. `type(text)` forwards `text`
+     * like a person at a keyboard, one character per call in the rhythm of
+     * keystrokeDelays. `send(data)` forwards `data` at once. Both first
+     * forward, in one call, what is left of the text being typed.
+     */
+    function createTypist(forward, random = Math.random) {
+      let chars = [];
+      let delays = [];
+      let timer;
+
+      function finishTyping() {
+        clearTimeout(timer);
+        if (chars.length > 0) forward(chars.join(""));
+        chars = [];
+      }
+
+      function typeNext() {
+        if (chars.length === 0) return;
+        timer = setTimeout(() => {
+          forward(chars.shift());
+          typeNext();
+        }, delays.shift());
+      }
+
+      function type(text) {
+        finishTyping();
+        chars = [...text];
+        delays = keystrokeDelays(text, random);
+        typeNext();
+      }
+
+      function send(data) {
+        finishTyping();
+        forward(data);
+      }
+
+      return { type, send };
+    }
+
     // Wait for the font so xterm.js measures the right cell size. A failed font
     // download must not cost the terminal, so a rejection is ignored.
     const terminalReady = document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {
@@ -1095,11 +1152,14 @@
         if (type === '0') term.write(decoder.decode(data.subarray(1)));
       };
 
-      term.onData((data) => {
+      const typist = createTypist((data) => {
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(encoder.encode('0' + data));
         }
       });
+      // Through the typist, so a presenter's key lands behind a command that
+      // is still being typed, never inside it.
+      term.onData(typist.send);
 
       window.addEventListener('resize', () => {
         fitAddon.fit();
@@ -1108,23 +1168,31 @@
         }
       });
 
-      return term;
+      return { term, typist };
     });
 
     /**
-     * Puts `text` on the terminal's command line as a paste and gives the
-     * terminal the keyboard. Nothing runs until the presenter presses Enter,
-     * as long as the shell has bracketed paste on: zsh, fish, and bash from 5.1.
-     * Without it, every line but the last of a multi-line command runs at once.
+     * Puts `text` on the terminal's command line and gives the terminal the
+     * keyboard. A command of one line is typed key by key, any other is
+     * pasted. Nothing runs until the presenter presses Enter. For a pasted
+     * command that needs a shell with bracketed paste on: zsh, fish, and bash
+     * from 5.1. Without it, every line but the last runs at once.
      */
-    function pasteIntoTerminal(text) {
-      terminalReady.then((term) => {
-        term.paste(text);
-        // zsh shows pasted text in reverse video until the next key. Step the
-        // cursor left and back, as the arrow keys would, to end that at once.
-        const arrow = term.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b[";
-        term.input(`${arrow}D${arrow}C`);
+    function putOnCommandLine(text) {
+      terminalReady.then(({ term, typist }) => {
+        // Focus first, so a focus report reaches the shell ahead of the typing.
         term.focus();
+        // A typed line break is an Enter and a typed tab starts completion, so
+        // text with a control character goes as a paste.
+        if (/[\x00-\x1f\x7f]/.test(text)) {
+          term.paste(text);
+          // zsh shows pasted text in reverse video until the next key. Step the
+          // cursor left and back, as the arrow keys would, to end that at once.
+          const arrow = term.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b[";
+          term.input(`${arrow}D${arrow}C`);
+        } else {
+          typist.type(text);
+        }
       });
     }
 

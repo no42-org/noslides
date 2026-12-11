@@ -30,6 +30,7 @@ const { timerMinutes, restoredTimer, timerToggled, timerView } = pageFunctions(
   ["timerMinutes", "restoredTimer", "timerElapsedMs", "timerToggled", "timerView"],
   "const TIMER_KEY",
 );
+const { keystrokeDelays, createTypist } = pageFunctions(["keystrokeDelays", "createTypist"], "// Wait for the font");
 
 const example = read("examples/demo.md");
 
@@ -210,4 +211,92 @@ test("an unusable stored timer is replaced by a fresh 30 minute one", () => {
   for (const unusable of [null, [], "x", { minutes: 30 }, { ...freshTimer(), minutes: "30" }, { ...freshTimer(), minutes: 2.5 }, { ...freshTimer(), mode: "up" }]) {
     assert.deepEqual(restoredTimer(unusable), freshTimer(30), JSON.stringify(unusable));
   }
+});
+
+/** Returns a repeatable stand-in for Math.random. */
+function seededRandom(seed) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
+
+test("every character of a command gets its own delay", () => {
+  assert.equal(keystrokeDelays("ls -la", seededRandom(1)).length, 6);
+  assert.equal(keystrokeDelays("echo 😀", seededRandom(1)).length, 6);
+  assert.deepEqual(keystrokeDelays("", seededRandom(1)), []);
+});
+
+test("a key takes 30 to 110 ms, and up to 150 ms more after a space, |, ; or &", () => {
+  const text = "cat a.yaml | grep -v x; ls && pwd";
+  const chars = [...text];
+  keystrokeDelays(text, seededRandom(7)).forEach((delay, i) => {
+    const afterBreak = i > 0 && " |;&".includes(chars[i - 1]);
+    assert.ok(delay >= 30 && delay <= (afterBreak ? 260 : 110), `delay ${delay} at ${i}`);
+  });
+  assert.deepEqual(keystrokeDelays("ab", () => 0), [30, 30]);
+});
+
+test("a long command is typed in 3 seconds", () => {
+  const delays = keystrokeDelays("x".repeat(500), seededRandom(3));
+  assert.ok(Math.abs(sum(delays) - 3000) < 1e-6);
+});
+
+test("two runs of one command do not look the same", () => {
+  assert.notDeepEqual(keystrokeDelays("ls -la", seededRandom(1)), keystrokeDelays("ls -la", seededRandom(2)));
+});
+
+/**
+ * Returns a typist on mock timers, the list of what it forwarded, and
+ * `elapse(ms)` to let time pass.
+ */
+function typistOnMockTimers(t) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sent = [];
+  // One tick does not fire a timer set during that tick, and the typist sets
+  // each key's timer when the key before it is sent. So time passes in steps.
+  const elapse = (ms) => {
+    for (let passed = 0; passed < ms; passed += 10) t.mock.timers.tick(10);
+  };
+  return { sent, elapse, typist: createTypist((data) => sent.push(data), seededRandom(1)) };
+}
+
+test("a command is typed one character at a time", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("ls 😀");
+  assert.deepEqual(sent, []);
+  elapse(3000);
+  assert.deepEqual(sent, ["l", "s", " ", "😀"]);
+});
+
+test("other input completes the command first", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("acme deploy -f config.yaml");
+  elapse(200);
+  const typed = sent.length;
+  assert.ok(typed > 0 && typed < 26);
+  typist.send("\r");
+  assert.equal(sent.length, typed + 2);
+  assert.equal(sent.join(""), "acme deploy -f config.yaml\r");
+  elapse(3000);
+  assert.equal(sent.length, typed + 2);
+});
+
+test("a second command completes the first before it is typed", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("first");
+  typist.type("second");
+  assert.deepEqual(sent, ["first"]);
+  elapse(3000);
+  assert.equal(sent.join(""), "firstsecond");
+});
+
+test("an empty command sends nothing", (t) => {
+  const { sent, elapse, typist } = typistOnMockTimers(t);
+  typist.type("");
+  elapse(3000);
+  typist.send("x");
+  assert.deepEqual(sent, ["x"]);
 });
