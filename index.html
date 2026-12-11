@@ -297,6 +297,8 @@
        picture fills it with no letterbox. */
     .browser-picture {
       flex: 1;
+      /* Without this a tall picture holds the box at its full height and is cut off. */
+      min-height: 0;
       display: grid;
       grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       place-items: center;
