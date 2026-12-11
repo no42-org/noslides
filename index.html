@@ -1152,6 +1152,36 @@
       return step.cmd ? "terminal" : current;
     }
 
+    /**
+     * Returns the point in the page, in CSS pixels, under the pointer at
+     * (`clientX`, `clientY`) on the picture. `picture` is the picture
+     * element's bounding rectangle and `page` the page's size in CSS pixels.
+     * The picture has no letterbox, so the mapping is linear.
+     */
+    function pagePoint(clientX, clientY, picture, page) {
+      return {
+        x: ((clientX - picture.left) / picture.width) * page.width,
+        y: ((clientY - picture.top) / picture.height) * page.height,
+      };
+    }
+
+    /**
+     * Returns the `Input.dispatchKeyEvent` parameters for a DOM `keydown` or
+     * `keyup` event `e`, or null for a key the cockpit's own browser must
+     * keep: any key with Cmd held.
+     */
+    function protocolKey(e) {
+      if (e.metaKey) return null;
+      // Protocol modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8.
+      const modifiers = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 8 : 0);
+      const params = { key: e.key, code: e.code, windowsVirtualKeyCode: e.keyCode, modifiers };
+      if (e.type === "keyup") return { type: "keyUp", ...params };
+      const text = e.key === "Enter" ? "\r" : e.key.length === 1 && !e.ctrlKey ? e.key : "";
+      return text
+        ? { type: "keyDown", ...params, text }
+        : { type: "rawKeyDown", ...params };
+    }
+
     // Wait for the font so xterm.js measures the right cell size. A failed font
     // download must not cost the terminal, so a rejection is ignored.
     const terminalReady = document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {

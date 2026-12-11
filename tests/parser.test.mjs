@@ -25,7 +25,7 @@ function pageFunctions(names, nextCode) {
 }
 
 const { webAddress, parseDemoMarkdown } = pageFunctions(["webAddress", "parseDemoMarkdown"], "function applyMarkdownText(");
-const { stageForStep } = pageFunctions(["stageForStep"], "// Wait for the font");
+const { stageForStep, pagePoint, protocolKey } = pageFunctions(["stageForStep", "pagePoint", "protocolKey"], "// Wait for the font");
 const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
 const { timerMinutes, restoredTimer, timerToggled, timerView } = pageFunctions(
   ["timerMinutes", "restoredTimer", "timerElapsedMs", "timerToggled", "timerView"],
@@ -81,6 +81,39 @@ test("a step with a URL shows the browser, one with only a command the terminal"
   assert.equal(stageForStep({ url: "", cmd: "" }, "browser"), "browser");
   assert.equal(stageForStep({ cmd: "ls" }, "browser"), "terminal");
   assert.equal(stageForStep({ cmd: "" }, "terminal"), "terminal");
+});
+
+test("a point on the picture maps to the page whatever the picture's size", () => {
+  const page = { width: 1280, height: 768 };
+  assert.deepEqual(pagePoint(150, 100, { left: 50, top: 50, width: 640, height: 384 }, page), { x: 200, y: 100 });
+  assert.deepEqual(pagePoint(50, 50, { left: 50, top: 50, width: 640, height: 384 }, page), { x: 0, y: 0 });
+});
+
+const keyEvent = (type, key, code, keyCode, mods = {}) =>
+  ({ type, key, code, keyCode, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods });
+
+test("a printable key carries its text", () => {
+  assert.deepEqual(protocolKey(keyEvent("keydown", "a", "KeyA", 65)),
+    { type: "keyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 0, text: "a" });
+  assert.deepEqual(protocolKey(keyEvent("keydown", "A", "KeyA", 65, { shiftKey: true })),
+    { type: "keyDown", key: "A", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 8, text: "A" });
+  assert.deepEqual(protocolKey(keyEvent("keyup", "a", "KeyA", 65)),
+    { type: "keyUp", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 0 });
+});
+
+test("Enter carries a carriage return, other named keys no text", () => {
+  assert.equal(protocolKey(keyEvent("keydown", "Enter", "Enter", 13)).text, "\r");
+  assert.deepEqual(protocolKey(keyEvent("keydown", "ArrowLeft", "ArrowLeft", 37)),
+    { type: "rawKeyDown", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37, modifiers: 0 });
+});
+
+test("a key with Ctrl carries no text, and modifiers add up", () => {
+  assert.deepEqual(protocolKey(keyEvent("keydown", "a", "KeyA", 65, { ctrlKey: true, altKey: true })),
+    { type: "rawKeyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 3 });
+});
+
+test("a key with Cmd stays with the cockpit's browser", () => {
+  assert.equal(protocolKey(keyEvent("keydown", "r", "KeyR", 82, { metaKey: true })), null);
 });
 
 test("numbers a heading without a pipe", () => {
