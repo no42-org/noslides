@@ -404,11 +404,38 @@ const methods = (sent) => sent.map((m) => m.method);
 test("the module attaches to the page and starts the picture", () => {
   const t = audienceBrowserOnFakeSocket();
   attach(t);
-  assert.deepEqual(methods(t.sent), ["Target.getTargets", "Target.attachToTarget", "Page.enable", "Page.startScreencast"]);
+  assert.deepEqual(methods(t.sent), ["Target.getTargets", "Target.attachToTarget", "Page.enable", "Page.startScreencast", "Target.setDiscoverTargets"]);
   assert.deepEqual(t.sent[1].params, { targetId: "P", flatten: true });
   assert.deepEqual(t.sent[3].params, { format: "jpeg", quality: 80 });
-  assert.ok(t.sent.slice(2).every((m) => m.sessionId === "S"));
-  assert.deepEqual(t.seen.addresses, ["about:blank"]);
+  assert.ok(t.sent.slice(2, 4).every((m) => m.sessionId === "S"));
+});
+
+test("a page that is not on the web is reported without an address", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "F", url: "data:text/html,<title>noslides</title>" } } });
+  assert.deepEqual(t.seen.addresses, ["", ""]);
+});
+
+test("the module attaches to the audience page, not to a window Chrome opened by itself", () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.socket.onopen();
+  t.answer("Target.getTargets", { targetInfos: [{ type: "page", targetId: "N", url: "chrome://newtab/" }, { type: "page", targetId: "P", url: "https://a.example/" }] });
+  assert.deepEqual(t.sent.at(-1).params, { targetId: "P", flatten: true });
+});
+
+test("every other page in the audience browser is closed", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  assert.deepEqual(t.sent.at(-1), { id: t.sent.at(-1).id, method: "Target.setDiscoverTargets", params: { discover: true } });
+  const from = t.sent.length;
+  t.chrome({ method: "Target.targetCreated", params: { targetInfo: { type: "page", targetId: "P", url: "about:blank" } } });
+  t.chrome({ method: "Target.targetCreated", params: { targetInfo: { type: "service_worker", targetId: "W" } } });
+  t.chrome({ method: "Target.targetCreated", params: { targetInfo: { type: "page", targetId: "N", url: "chrome://newtab/" } } });
+  const messages = t.sent.slice(from);
+  assert.deepEqual(methods(messages), ["Target.closeTarget"]);
+  assert.deepEqual(messages[0].params, { targetId: "N" });
+  assert.equal(messages[0].sessionId, undefined);
 });
 
 test("every frame is reported with the page size and acknowledged", () => {
@@ -425,7 +452,7 @@ test("the address follows the top frame only", () => {
   attach(t);
   t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "F", url: "https://a.example/" } } });
   t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "G", parentId: "F", url: "https://ad.example/" } } });
-  assert.deepEqual(t.seen.addresses, ["about:blank", "https://a.example/"]);
+  assert.deepEqual(t.seen.addresses, ["", "https://a.example/"]);
 });
 
 test("navigation and input become protocol messages on the page's session", () => {

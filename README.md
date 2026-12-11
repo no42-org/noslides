@@ -250,7 +250,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 55
+ℹ pass 58
 ℹ fail 0
 ```
 
@@ -258,7 +258,7 @@ Expected output includes:
 
 - macOS only. The window raising uses `open -a` and `lsappinfo`.
 - Google Chrome only for the audience browser. Chromium, Brave, Edge, Firefox and Safari are not supported.
-- One page. Pop-ups and links that open a new window are not mirrored.
+- One page. The cockpit closes every other window or tab that opens in the audience browser. That covers pop-ups, links that open a new window, and the new-tab window Chrome opens when you click its Dock icon.
 - The audience terminal cannot be in native full screen. macOS keeps a full-screen window in its own Space, and the audience browser cannot be raised over it. Use a normal or maximised window.
 - The macOS cursor does not move on the audience browser. The audience sees the effects of your mouse, such as hover and clicks, but no pointer.
 - Native dialogs are not mirrored: file pickers, print and `alert()`.

@@ -1330,6 +1330,10 @@
      * `onFrame(jpegBase64, { width, height })` gets each new picture of the
      * page and the page's size in CSS pixels. `onAddress(url)` gets the
      * page's address, first on attach and then on every top-level navigation.
+     * A page that is not on the web, like the empty start page, has the
+     * address "".
+     * The audience browser shows one page. The module closes every other
+     * window or tab that opens in it, whoever opened it.
      * `onGone()` runs once when the page is lost: the connection closed,
      * the page's window was closed or the page crashed, or Chrome had no
      * page to attach to.
@@ -1345,10 +1349,12 @@
      */
     function createAudienceBrowser(socket, { onFrame, onAddress, onGone }) {
       let lastId = 0;
+      let pageId = null; // target id of the audience page
       let sessionId = null;
       let lost = false;
       const answers = new Map(); // message id -> callback for Chrome's answer
       const waiting = []; // sends held back until the page is attached
+      const reportAddress = (url) => onAddress(/^https?:/.test(url) ? url : "");
       const unanswered = new Set(); // resolvers of command promises, released when the page is lost
 
       function send(method, params, session, onAnswer = () => {}) {
@@ -1385,14 +1391,19 @@
 
       function attach() {
         send("Target.getTargets", {}, null, ({ result }) => {
-          const target = result?.targetInfos.find((info) => info.type === "page");
+          // Chrome lists its own new-tab window before the audience page.
+          const pages = result?.targetInfos.filter((info) => info.type === "page") ?? [];
+          const target = pages.find((info) => !info.url.startsWith("chrome://")) ?? pages[0];
           if (!target) return loseThePage();
+          pageId = target.targetId;
           send("Target.attachToTarget", { targetId: target.targetId, flatten: true }, null, (attached) => {
             if (!attached.result) return loseThePage();
             sessionId = attached.result.sessionId;
-            onAddress(target.url);
+            reportAddress(target.url);
             send("Page.enable", {}, sessionId);
             send("Page.startScreencast", { format: "jpeg", quality: 80 }, sessionId);
+            // Chrome now reports every target, those already open included.
+            send("Target.setDiscoverTargets", { discover: true });
             waiting.splice(0).forEach((run) => run());
           });
         });
@@ -1410,7 +1421,13 @@
           onFrame(data, { width: metadata.deviceWidth, height: metadata.deviceHeight });
           command("Page.screencastFrameAck", { sessionId: frameId });
         } else if (message.method === "Page.frameNavigated" && !message.params.frame.parentId) {
-          onAddress(message.params.frame.url);
+          reportAddress(message.params.frame.url);
+        } else if (message.method === "Target.targetCreated") {
+          // macOS makes Chrome open a new-tab window when its Dock icon is
+          // clicked, because the audience window is an app window. Pages
+          // open more with links and popups. The cockpit cannot show any.
+          const { type, targetId } = message.params.targetInfo;
+          if (type === "page" && targetId !== pageId) send("Target.closeTarget", { targetId });
         } else if (
           (message.method === "Target.detachedFromTarget" && message.params.sessionId === sessionId)
           || (message.method === "Inspector.targetCrashed" && message.sessionId === sessionId)
