@@ -66,7 +66,8 @@ if $BROWSER; then
     echo "Google Chrome is needed for --browser." >&2
     exit 1
   fi
-  # Chrome takes the front when it starts, so note the audience terminal first.
+  # The audience terminal runs this script, so it is the app in front now,
+  # before anything else is launched.
   look_at_front_app
   TERMINAL_APP="$FRONT_PATH"
   TERMINAL_PID="$FRONT_PID"
