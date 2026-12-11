@@ -1346,10 +1346,10 @@
       Object.assign(arrow.style, { fill: "#fff", stroke: "#000", strokeWidth: "1.5px", strokeLinejoin: "round" });
       // A red disc around the tip, for an audience that has lost the pointer.
       const glow = document.createElementNS(svg, "circle");
-      glow.setAttribute("r", "26");
+      glow.setAttribute("r", "18");
       Object.assign(glow.style, {
         fill: "rgba(255, 0, 0, 0.45)", stroke: "#f00", strokeWidth: "2px",
-        filter: "drop-shadow(0 0 8px #f00) drop-shadow(0 0 16px #f00)",
+        filter: "drop-shadow(0 0 6px #f00) drop-shadow(0 0 12px #f00)",
       });
       pointer.append(glow, arrow);
       Object.assign(pointer.style, {
