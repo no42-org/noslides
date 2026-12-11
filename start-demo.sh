@@ -19,6 +19,8 @@ BROWSER=false
 
 # Clean up any leftover background processes on exit
 cleanup() {
+  # When the terminal window is closed, echo fails. The kills must still run.
+  set +e
   echo ""
   echo "Stopping the background ttyd server..."
   kill "${TTYD_PID:-}" 2>/dev/null || true
