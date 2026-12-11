@@ -164,6 +164,7 @@ Mouse moves, clicks and the scroll wheel on the picture act at the matching plac
 The audience browser shows a pointer where your mouse is, also over embedded frames.
 It appears after the first mouse event on each new page.
 When your mouse leaves the picture, the pointer stays at its last spot.
+**`Alt`** + **`H`** in the browser view gives the pointer a red glow, so the audience finds it faster. Press it again to remove the glow.
 The cockpit adds two things to each page: the pointer and one global function that places it.
 With the picture focused, key presses go to the page as well.
 Keys with **`Alt`** that the cockpit uses for itself stay with the cockpit.
@@ -254,7 +255,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 62
+ℹ pass 66
 ℹ fail 0
 ```
 
