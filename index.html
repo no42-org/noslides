@@ -1323,40 +1323,51 @@
         : { type: "rawKeyDown", ...params };
     }
 
-    // JavaScript source that draws a pointer where the mouse is in a page's
-    // top frame. Safe to run twice in one page. The macOS cursor does not
-    // follow the protocol's mouse events, so without it the audience sees
-    // hovers and clicks with nothing pointing at them.
+    // JavaScript source that prepares a pointer in a page's top frame, for
+    // `pointerExpression` to place. Safe to run twice in one page. The macOS
+    // cursor does not follow the protocol's mouse events, so without it the
+    // audience sees hovers and clicks with nothing pointing at them.
     // It uses DOM calls and style properties, because a page's
-    // Content-Security-Policy may forbid inline styles. It appends the
-    // pointer on a move, so it may run before the page has a root element.
-    // Frames draw none, because theirs would show beside the top frame's.
+    // Content-Security-Policy may forbid inline styles. The pointer is
+    // appended when first placed, so the script may run before the page has
+    // a root element. Frames get none: the top frame draws over them.
     const POINTER_SCRIPT = `(() => {
       if (window !== top || window.__noslidesPointer) return;
-      window.__noslidesPointer = true;
       const svg = "http://www.w3.org/2000/svg";
       const pointer = document.createElementNS(svg, "svg");
       const arrow = document.createElementNS(svg, "path");
-      // The tip is at (0, 0), the point of the mouse event.
+      // The tip is at (0, 0), the placed point.
       arrow.setAttribute("d", "M0 0V20L5 15.5L8.5 23.5L11.5 22.2L8 14.5H14.5Z");
       // Inline style properties beat the page's own rules for svg and path.
       Object.assign(arrow.style, { fill: "#fff", stroke: "#000", strokeWidth: "1.5px", strokeLinejoin: "round" });
       pointer.append(arrow);
       Object.assign(pointer.style, {
         position: "fixed", left: "0", top: "0", margin: "0", width: "16px", height: "25px", overflow: "visible",
-        zIndex: "2147483647", pointerEvents: "none", transition: "none", display: "none",
+        zIndex: "2147483647", pointerEvents: "none", transition: "none",
       });
-      addEventListener("mousemove", (e) => {
-        pointer.style.transform = "translate(" + e.clientX + "px, " + e.clientY + "px)";
-        pointer.style.display = "block";
-        if (!pointer.isConnected) document.documentElement.append(pointer);
-      }, true);
-      // Moves inside a frame reach the frame, not this document, so the
-      // pointer hides when the mouse goes into one or leaves the page.
-      addEventListener("mouseout", (e) => {
-        if (!e.relatedTarget || /^(I?FRAME|EMBED|OBJECT)$/.test(e.relatedTarget.tagName)) pointer.style.display = "none";
-      }, true);
+      window.__noslidesPointer = (x, y) => {
+        pointer.style.transform = "translate(" + x + "px, " + y + "px)";
+        // Appended again if the page has replaced or removed it.
+        if (!pointer.isConnected) document.documentElement?.append(pointer);
+      };
     })();`;
+
+    /**
+     * Returns a JavaScript expression that shows the pointer of
+     * `POINTER_SCRIPT` at (`x`, `y`) in page CSS pixels, or null when either
+     * is not a finite number. The expression does nothing in a page where
+     * the script has not run.
+     */
+    function pointerExpression(x, y) {
+      // The values come from the cockpit's mouse events, but the expression
+      // runs in the audience page, so it must never carry anything else. A
+      // finite number turns into a plain numeric literal, so no caller value
+      // can add code.
+      x = Number(x);
+      y = Number(y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      return `window.__noslidesPointer?.(${x}, ${y})`;
+    }
 
     /**
      * Drives the audience Chrome over `socket`, a WebSocket to its
@@ -1373,8 +1384,8 @@
      * the page's window was closed or the page crashed, or Chrome had no
      * page to attach to.
      * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
-     * page CSS pixels, and every page shows a pointer where the last move
-     * went. `key` takes the result of `protocolKey`.
+     * page CSS pixels, and also shows a pointer at that point in the page.
+     * `key` takes the result of `protocolKey`.
      * Every method may be called at any time. Calls made before the module
      * has attached to the page are sent once it has. Calls after the page
      * is lost do nothing. `raise()` brings the audience window to the front
@@ -1479,7 +1490,11 @@
         open: (url) => void command("Page.navigate", { url }),
         back: () => void command("Runtime.evaluate", { expression: "history.back()" }),
         reload: () => void command("Page.reload"),
-        mouse: (params) => void command("Input.dispatchMouseEvent", params),
+        mouse: (params) => {
+          command("Input.dispatchMouseEvent", params);
+          const expression = pointerExpression(params.x, params.y);
+          if (expression) command("Runtime.evaluate", { expression });
+        },
         key: (params) => void command("Input.dispatchKeyEvent", params),
         raise: () => command("Page.bringToFront").then(() => {}),
       };

@@ -161,7 +161,8 @@ It opens `http` and `https` addresses only.
 
 The picture is a live view of the audience browser, scaled to fit.
 Mouse moves, clicks and the scroll wheel on the picture act at the matching place in the audience page.
-The audience browser shows a pointer where your mouse is, and that pointer is the one thing the cockpit adds to a page.
+The audience browser shows a pointer where your mouse is, also over embedded frames.
+That pointer is the one thing the cockpit adds to a page.
 With the picture focused, key presses go to the page as well.
 Keys with **`Alt`** that the cockpit uses for itself stay with the cockpit.
 A key pressed with **`Cmd`** stays with the cockpit's own browser and does not reach the audience browser.
@@ -261,7 +262,7 @@ Expected output includes:
 - Google Chrome only for the audience browser. Chromium, Brave, Edge, Firefox and Safari are not supported.
 - One page. The cockpit closes every other window or tab that opens in the audience browser. That covers pop-ups, links that open a new window, and the new-tab window Chrome opens when you click its Dock icon.
 - The audience terminal cannot be in native full screen. macOS keeps a full-screen window in its own Space, and the audience browser cannot be raised over it. Use a normal or maximised window.
-- The audience sees a pointer that the cockpit draws in the page, not the macOS cursor. It hides while the mouse is over an embedded frame from the same site. Over a frame from another site it stays where the mouse left the page, because Chrome tells the page nothing.
+- The audience sees a pointer that the cockpit draws in the page, not the macOS cursor.
 - The pointer is hidden behind content the page puts in the browser's top layer, such as a modal dialog, a popover or a full-screen video.
 - A page that hydrates the whole document with React 18 reports a hydration error if the mouse moves before hydration. React then renders the page again and it keeps working. React 19 is not affected.
 - Native dialogs are not mirrored: file pickers, print and `alert()`.

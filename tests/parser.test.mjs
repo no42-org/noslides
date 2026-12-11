@@ -447,8 +447,6 @@ test("the pointer script is put into the current page and every later one", () =
   t.browser.back();
   attach(t);
   const added = t.sent.find((m) => m.method === "Page.addScriptToEvaluateOnNewDocument");
-  assert.equal(typeof POINTER_SCRIPT, "string");
-  assert.ok(POINTER_SCRIPT.includes("mousemove"));
   assert.deepEqual(added.params, { source: POINTER_SCRIPT });
   assert.equal(added.sessionId, "S");
   // The pointer goes into the open page before the calls held back for it.
@@ -484,11 +482,50 @@ test("navigation and input become protocol messages on the page's session", () =
   t.browser.mouse({ type: "mousePressed", x: 200, y: 100, button: "left", clickCount: 1 });
   t.browser.key({ type: "keyDown", key: "a", text: "a" });
   const messages = t.sent.slice(from);
-  assert.deepEqual(methods(messages), ["Page.navigate", "Runtime.evaluate", "Page.reload", "Input.dispatchMouseEvent", "Input.dispatchKeyEvent"]);
+  assert.deepEqual(methods(messages), [
+    "Page.navigate", "Runtime.evaluate", "Page.reload", "Input.dispatchMouseEvent", "Runtime.evaluate", "Input.dispatchKeyEvent",
+  ]);
   assert.deepEqual(messages[0].params, { url: "https://a.example/" });
   assert.deepEqual(messages[1].params, { expression: "history.back()" });
   assert.deepEqual(messages[3].params, { type: "mousePressed", x: 200, y: 100, button: "left", clickCount: 1 });
   assert.ok(messages.every((m) => m.sessionId === "S"));
+});
+
+// Sends `params` through `mouse` on an attached module and returns the
+// messages that call sent.
+function mouseMessages(params) {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  const from = t.sent.length;
+  t.browser.mouse(params);
+  return t.sent.slice(from);
+}
+
+test("every mouse event also places the pointer at its point", () => {
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    const params = { type, x: 300, y: 200, button: "left", clickCount: 1 };
+    const [input, pointer, ...rest] = mouseMessages(params);
+    assert.equal(input.method, "Input.dispatchMouseEvent", type);
+    assert.deepEqual(input.params, params);
+    assert.equal(pointer.method, "Runtime.evaluate", type);
+    assert.equal(pointer.sessionId, "S");
+    assert.match(pointer.params.expression, /\b300\b.*\b200\b/);
+    assert.deepEqual(rest, []);
+  }
+});
+
+test("only the two coordinates vary in the pointer's expression", () => {
+  const expression = (params) => mouseMessages(params)[1].params.expression;
+  const a = expression({ type: "mouseMoved", x: 300, y: 200 });
+  const b = expression({ type: "mousePressed", x: 7, y: 9, button: "right", clickCount: 2, modifiers: 8 });
+  assert.equal(a.replace("300", "X").replace("200", "Y"), b.replace("7", "X").replace("9", "Y"));
+  assert.equal(expression({ type: "mouseMoved", x: "300", y: 200 }), a);
+});
+
+test("a mouse event without a finite point places no pointer", () => {
+  for (const x of [NaN, Infinity, "1); alert(1", undefined]) {
+    assert.deepEqual(methods(mouseMessages({ type: "mouseMoved", x, y: 200 })), ["Input.dispatchMouseEvent"], String(x));
+  }
 });
 
 test("a URL opened before the page is attached opens once it is", () => {
