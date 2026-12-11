@@ -1330,24 +1330,26 @@
      * `onFrame(jpegBase64, { width, height })` gets each new picture of the
      * page and the page's size in CSS pixels. `onAddress(url)` gets the
      * page's address, first on attach and then on every top-level navigation.
-     * `onGone()` runs once when the connection closes.
+     * `onGone()` runs once when the page is lost: the connection closed,
+     * the page's window was closed or the page crashed, or Chrome had no
+     * page to attach to.
      * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
      * page CSS pixels. `key` takes the result of `protocolKey`.
      * Every method may be called at any time. Calls made before the module
-     * has attached to the page are sent once it has. Calls after the
-     * connection closed do nothing. `raise()` brings the audience window to
-     * the front and resolves when Chrome has answered, or at once when the
-     * connection is closed.
+     * has attached to the page are sent once it has. Calls after the page
+     * is lost do nothing. `raise()` brings the audience window to the front
+     * and resolves when Chrome has answered, or at once when the page is
+     * lost.
      * This is the only code that knows protocol method names. It sets the
      * socket's `onopen`, `onmessage` and `onclose`.
      */
     function createAudienceBrowser(socket, { onFrame, onAddress, onGone }) {
       let lastId = 0;
       let sessionId = null;
-      let closed = false;
+      let lost = false;
       const answers = new Map(); // message id -> callback for Chrome's answer
       const waiting = []; // sends held back until the page is attached
-      const unanswered = new Set(); // resolvers of command promises, released on close
+      const unanswered = new Set(); // resolvers of command promises, released when the page is lost
 
       function send(method, params, session, onAnswer = () => {}) {
         const id = ++lastId;
@@ -1358,9 +1360,9 @@
       }
 
       // Sends `method` on the page's session, or holds it until there is one.
-      // Returns a promise for Chrome's answer, empty once the connection is closed.
+      // Returns a promise for Chrome's answer, empty once the page is lost.
       function command(method, params = {}) {
-        if (closed) return Promise.resolve();
+        if (lost) return Promise.resolve();
         return new Promise((resolve) => {
           const done = (answer) => {
             unanswered.delete(done);
@@ -1372,10 +1374,21 @@
         });
       }
 
+      // The one way the page is lost. Chrome may keep running and the socket
+      // open without the page, so a closed socket is only one of the causes.
+      function loseThePage() {
+        if (lost) return;
+        lost = true;
+        unanswered.forEach((resolve) => resolve());
+        onGone();
+      }
+
       function attach() {
         send("Target.getTargets", {}, null, ({ result }) => {
-          const target = result.targetInfos.find((info) => info.type === "page");
+          const target = result?.targetInfos.find((info) => info.type === "page");
+          if (!target) return loseThePage();
           send("Target.attachToTarget", { targetId: target.targetId, flatten: true }, null, (attached) => {
+            if (!attached.result) return loseThePage();
             sessionId = attached.result.sessionId;
             onAddress(target.url);
             send("Page.enable", {}, sessionId);
@@ -1387,6 +1400,7 @@
 
       socket.onopen = attach;
       socket.onmessage = (event) => {
+        if (lost) return;
         const message = JSON.parse(event.data);
         if (message.id) {
           answers.get(message.id)?.(message);
@@ -1397,15 +1411,14 @@
           command("Page.screencastFrameAck", { sessionId: frameId });
         } else if (message.method === "Page.frameNavigated" && !message.params.frame.parentId) {
           onAddress(message.params.frame.url);
+        } else if (
+          (message.method === "Target.detachedFromTarget" && message.params.sessionId === sessionId)
+          || (message.method === "Inspector.targetCrashed" && message.sessionId === sessionId)
+        ) {
+          loseThePage();
         }
       };
-      socket.onclose = () => {
-        if (closed) return;
-        closed = true;
-        answers.clear();
-        unanswered.forEach((resolve) => resolve());
-        onGone();
-      };
+      socket.onclose = loseThePage;
 
       return {
         open: (url) => void command("Page.navigate", { url }),

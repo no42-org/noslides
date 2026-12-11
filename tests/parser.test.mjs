@@ -477,6 +477,63 @@ test("a closed audience browser is reported once and then ignored", async () => 
   assert.equal(t.sent.length, from);
 });
 
+test("a closed page is reported once and then ignored", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  const raised = t.browser.raise();
+  t.chrome({ method: "Target.detachedFromTarget", params: { sessionId: "S", targetId: "P" } });
+  await raised;
+  assert.equal(t.seen.gone, 1);
+  const from = t.sent.length;
+  t.browser.open("https://a.example/");
+  await t.browser.raise();
+  assert.equal(t.sent.length, from);
+  t.socket.onclose();
+  assert.equal(t.seen.gone, 1);
+});
+
+test("another session's detach leaves the page alone", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Target.detachedFromTarget", params: { sessionId: "OTHER", targetId: "Q" } });
+  assert.equal(t.seen.gone, 0);
+});
+
+test("a crashed page is reported as gone", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Inspector.targetCrashed", sessionId: "S", params: {} });
+  assert.equal(t.seen.gone, 1);
+  const from = t.sent.length;
+  await t.browser.raise();
+  assert.equal(t.sent.length, from);
+});
+
+test("a browser without a page to attach to is reported as gone", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.socket.onopen();
+  const raised = t.browser.raise();
+  t.answer("Target.getTargets", { targetInfos: [{ type: "service_worker", targetId: "W" }] });
+  await raised;
+  assert.equal(t.seen.gone, 1);
+  assert.deepEqual(methods(t.sent), ["Target.getTargets"]);
+});
+
+test("a failed attachment is reported as gone", async () => {
+  for (const reply of ["Target.getTargets", "Target.attachToTarget"]) {
+    const t = audienceBrowserOnFakeSocket();
+    t.socket.onopen();
+    const raised = t.browser.raise();
+    if (reply === "Target.attachToTarget") {
+      t.answer("Target.getTargets", { targetInfos: [{ type: "page", targetId: "P", url: "about:blank" }] });
+    }
+    t.chrome({ id: t.sent.at(-1).id, error: { code: -32602, message: "No target with given id found" } });
+    await raised;
+    assert.equal(t.seen.gone, 1, reply);
+    assert.equal(t.sent.at(-1).method, reply);
+  }
+});
+
 test("a call made before attachment resolves when the socket closes first", async () => {
   const t = audienceBrowserOnFakeSocket();
   t.socket.onopen();
