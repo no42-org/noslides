@@ -1323,6 +1323,52 @@
         : { type: "rawKeyDown", ...params };
     }
 
+    // JavaScript source that prepares a pointer in a page's top frame, for
+    // `pointerExpression` to place. Safe to run twice in one page. The macOS
+    // cursor does not follow the protocol's mouse events, so without it the
+    // audience sees hovers and clicks with nothing pointing at them.
+    // It uses DOM calls and style properties, because a page's
+    // Content-Security-Policy may forbid inline styles. The pointer is
+    // appended when first placed, so the script may run before the page has
+    // a root element. Frames get none: the top frame draws over them.
+    const POINTER_SCRIPT = `(() => {
+      if (window !== top || window.__noslidesPointer) return;
+      const svg = "http://www.w3.org/2000/svg";
+      const pointer = document.createElementNS(svg, "svg");
+      const arrow = document.createElementNS(svg, "path");
+      // The tip is at (0, 0), the placed point.
+      arrow.setAttribute("d", "M0 0V20L5 15.5L8.5 23.5L11.5 22.2L8 14.5H14.5Z");
+      // Inline style properties beat the page's own rules for svg and path.
+      Object.assign(arrow.style, { fill: "#fff", stroke: "#000", strokeWidth: "1.5px", strokeLinejoin: "round" });
+      pointer.append(arrow);
+      Object.assign(pointer.style, {
+        position: "fixed", left: "0", top: "0", margin: "0", width: "16px", height: "25px", overflow: "visible",
+        zIndex: "2147483647", pointerEvents: "none", transition: "none",
+      });
+      window.__noslidesPointer = (x, y) => {
+        pointer.style.transform = "translate(" + x + "px, " + y + "px)";
+        // Appended again if the page has replaced or removed it.
+        if (!pointer.isConnected) document.documentElement?.append(pointer);
+      };
+    })();`;
+
+    /**
+     * Returns a JavaScript expression that shows the pointer of
+     * `POINTER_SCRIPT` at (`x`, `y`) in page CSS pixels, or null when either
+     * is not a finite number. The expression does nothing in a page where
+     * the script has not run, and it evaluates to undefined.
+     */
+    function pointerExpression(x, y) {
+      // The values come from the cockpit's mouse events, but the expression
+      // runs in the audience page, so it must never carry anything else.
+      // Only a value of type number passes, and a finite number turns into a
+      // plain numeric literal, so no caller value can add code.
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      // `void` keeps a page that replaced the function from sending its
+      // return value back to the cockpit on every move.
+      return `void (window.__noslidesPointer?.(${x}, ${y}))`;
+    }
+
     /**
      * Drives the audience Chrome over `socket`, a WebSocket to its
      * browser-level debugging address, and returns
@@ -1338,7 +1384,8 @@
      * the page's window was closed or the page crashed, or Chrome had no
      * page to attach to.
      * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
-     * page CSS pixels. `key` takes the result of `protocolKey`.
+     * page CSS pixels, and also shows a pointer at that point in the page.
+     * `key` takes the result of `protocolKey`.
      * Every method may be called at any time. Calls made before the module
      * has attached to the page are sent once it has. Calls after the page
      * is lost do nothing. `raise()` brings the audience window to the front
@@ -1402,6 +1449,8 @@
             reportAddress(target.url);
             send("Page.enable", {}, sessionId);
             send("Page.startScreencast", { format: "jpeg", quality: 80 }, sessionId);
+            send("Page.addScriptToEvaluateOnNewDocument", { source: POINTER_SCRIPT }, sessionId);
+            send("Runtime.evaluate", { expression: POINTER_SCRIPT }, sessionId);
             // Chrome now reports every target, those already open included.
             send("Target.setDiscoverTargets", { discover: true });
             waiting.splice(0).forEach((run) => run());
@@ -1441,7 +1490,11 @@
         open: (url) => void command("Page.navigate", { url }),
         back: () => void command("Runtime.evaluate", { expression: "history.back()" }),
         reload: () => void command("Page.reload"),
-        mouse: (params) => void command("Input.dispatchMouseEvent", params),
+        mouse: (params) => {
+          command("Input.dispatchMouseEvent", params);
+          const expression = pointerExpression(params.x, params.y);
+          if (expression) command("Runtime.evaluate", { expression });
+        },
         key: (params) => void command("Input.dispatchKeyEvent", params),
         raise: () => command("Page.bringToFront").then(() => {}),
       };

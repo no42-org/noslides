@@ -161,6 +161,10 @@ It opens `http` and `https` addresses only.
 
 The picture is a live view of the audience browser, scaled to fit.
 Mouse moves, clicks and the scroll wheel on the picture act at the matching place in the audience page.
+The audience browser shows a pointer where your mouse is, also over embedded frames.
+It appears after the first mouse event on each new page.
+When your mouse leaves the picture, the pointer stays at its last spot.
+The cockpit adds two things to each page: the pointer and one global function that places it.
 With the picture focused, key presses go to the page as well.
 Keys with **`Alt`** that the cockpit uses for itself stay with the cockpit.
 A key pressed with **`Cmd`** stays with the cockpit's own browser and does not reach the audience browser.
@@ -250,7 +254,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 58
+ℹ pass 62
 ℹ fail 0
 ```
 
@@ -260,7 +264,10 @@ Expected output includes:
 - Google Chrome only for the audience browser. Chromium, Brave, Edge, Firefox and Safari are not supported.
 - One page. The cockpit closes every other window or tab that opens in the audience browser. That covers pop-ups, links that open a new window, and the new-tab window Chrome opens when you click its Dock icon.
 - The audience terminal cannot be in native full screen. macOS keeps a full-screen window in its own Space, and the audience browser cannot be raised over it. Use a normal or maximised window.
-- The macOS cursor does not move on the audience browser. The audience sees the effects of your mouse, such as hover and clicks, but no pointer.
+- The audience sees a pointer that the cockpit draws in the page, not the macOS cursor.
+- The page being shown can see where the pointer is placed, because the function that places it lives in the page. This holds while the mouse is over content embedded from another site, too.
+- The pointer is hidden behind content the page puts in the browser's top layer, such as a modal dialog, a popover or a full-screen video.
+- A page that hydrates the whole document with React 18 reports a hydration error if the mouse moves before hydration. React then renders the page again and it keeps working. React 19 is not affected.
 - Native dialogs are not mirrored: file pickers, print and `alert()`.
 - The clipboard between the cockpit and the audience browser, composed text input and audio do not work.
 - `--browser` has not been run on two displays by anyone yet.
