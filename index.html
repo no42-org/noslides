@@ -289,6 +289,14 @@
       cursor: pointer;
     }
 
+    /* The clock rewrites these texts while the mouse button may be down. WebKit
+       drops a click whose pressed text node was replaced, so the buttons
+       themselves take the click, never their text. */
+    .timer-display > span,
+    .timer-action > span {
+      pointer-events: none;
+    }
+
     .timer-time {
       font-family: var(--font-mono);
       font-size: 20px;
@@ -568,7 +576,7 @@
         <span class="timer-time" id="timerTime"></span>
         <span class="timer-label" id="timerLabel"></span>
       </button>
-      <button class="timer-action" id="timerAction"></button>
+      <button class="timer-action" id="timerAction"><span id="timerActionLabel"></span></button>
       <button class="timer-reset" id="timerReset" title="Reset timer" aria-label="Reset timer">
         <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0011.9 2.5L20 15M4 9l2.6-2.5A7 7 0 0118.5 9" />
@@ -903,7 +911,7 @@
       const view = timerView(timer, Date.now());
       document.getElementById("timerTime").textContent = view.time;
       document.getElementById("timerLabel").textContent = view.label;
-      document.getElementById("timerAction").textContent = view.action;
+      document.getElementById("timerActionLabel").textContent = view.action;
       timerDisplay.dataset.tone = view.tone;
     }
 
