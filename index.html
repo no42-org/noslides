@@ -313,6 +313,12 @@
       outline: none;
     }
 
+    /* After a disconnect the message covers the picture, which stays as the
+       keyboard's target. */
+    #browserPicture, .browser-gone { grid-area: 1 / 1; }
+    #browserPicture.gone { opacity: 0; }
+    .browser-gone { pointer-events: none; }
+
     /* RIGHT COLUMN: 28% WIDTH RUNBOOK */
     .runbook-zone {
       grid-area: runbook;
@@ -695,6 +701,7 @@
       </div>
       <div class="browser-picture">
         <canvas id="browserPicture" tabindex="0"></canvas>
+        <div class="browser-gone" id="browserGone" hidden>Audience browser disconnected</div>
       </div>
     </div>
   </section>
@@ -1162,22 +1169,36 @@
       mdFileInput.value = "";
     });
 
-    // Keyboard navigation (capture phase so xterm.js doesn't swallow Alt + Arrows)
+    /** Presents the step `delta` steps away from the active one. Past either end of the runbook nothing happens. */
+    function presentStepBy(delta) {
+      const idx = Math.min(steps.length - 1, Math.max(0, activeIdx + delta));
+      if (idx !== activeIdx) presentStep(idx);
+    }
+
+    // Keyboard navigation (capture phase so xterm.js doesn't swallow Alt + Arrows).
+    // The cockpit keeps both halves of its key combinations: the keyup of a key
+    // whose keydown it kept goes nowhere else either, so neither the terminal
+    // nor the audience page sees half a key press.
+    const keptKeys = new Set(); // `code` of each key held down whose keydown the cockpit kept
     window.addEventListener("keydown", (e) => {
       if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowRight")) {
-        e.preventDefault();
-        e.stopPropagation();
-        presentStep(Math.min(steps.length - 1, activeIdx + 1));
+        presentStepBy(1);
       } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowLeft")) {
-        e.preventDefault();
-        e.stopPropagation();
-        presentStep(Math.max(0, activeIdx - 1));
+        presentStepBy(-1);
       } else if (audience && e.altKey && e.code === "KeyB") {
         // By code, because Option+B types "∫" on macOS.
-        e.preventDefault();
-        e.stopPropagation();
         showStage(stage === "terminal" ? "browser" : "terminal");
+      } else {
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      keptKeys.add(e.code);
+    }, true);
+    window.addEventListener("keyup", (e) => {
+      if (!keptKeys.delete(e.code)) return;
+      e.preventDefault();
+      e.stopPropagation();
     }, true);
 
     /**
@@ -1479,6 +1500,7 @@
     let stage = "terminal";
     let nextFrame = null; // the newest frame not yet decoded
     let decodingFrame = false;
+    let pageSize = null; // CSS pixel size of the page in the picture, null before the first frame
 
     // Decodes one frame at a time and skips the frames that arrive meanwhile,
     // so a slow decode never piles up work.
@@ -1493,6 +1515,7 @@
           picture.width = frame.page.width;
           picture.height = frame.page.height;
         }
+        pageSize = frame.page;
         // The JPEG may have more pixels than the page has CSS pixels.
         picture.getContext("2d").drawImage(image, 0, 0, picture.width, picture.height);
         drawNextFrame();
@@ -1528,7 +1551,12 @@
           onAddress: (url) => {
             if (document.activeElement !== addressField) addressField.value = url;
           },
-          onGone: () => picture.replaceWith("Audience browser disconnected"),
+          // The picture stays in place, unseen, as the keyboard's target in
+          // this view. What it forwards now goes nowhere.
+          onGone: () => {
+            picture.classList.add("gone");
+            document.getElementById("browserGone").hidden = false;
+          },
         })
       : null;
 
@@ -1575,12 +1603,16 @@
       if (step.url) audience.open(step.url);
     }
 
-    /** Sends mouse event `e` on the picture to the audience page as `type`, with `extra` parameters. */
+    /**
+     * Sends mouse event `e` on the picture to the audience page as `type`,
+     * with `extra` parameters. Before the first frame there is no page to
+     * point at, so nothing is sent.
+     */
     function sendMouse(type, e, extra = {}) {
-      const page = { width: picture.width, height: picture.height };
+      if (!pageSize) return;
       audience.mouse({
         type,
-        ...pagePoint(e.clientX, e.clientY, picture.getBoundingClientRect(), page),
+        ...pagePoint(e.clientX, e.clientY, picture.getBoundingClientRect(), pageSize),
         modifiers: protocolModifiers(e),
         ...extra,
       });
@@ -1599,6 +1631,9 @@
         " • Switch view: <kbd>Alt</kbd> + <kbd>B</kbd>",
       );
 
+      // The picture keeps the pointer while a button is down, so the moves
+      // and the release of a drag that leaves it still reach the page.
+      picture.addEventListener("pointerdown", (e) => picture.setPointerCapture(e.pointerId));
       const MOUSE_TYPES = { mousemove: "mouseMoved", mousedown: "mousePressed", mouseup: "mouseReleased" };
       const BUTTONS = ["left", "middle", "right"];
       for (const [domType, protocolType] of Object.entries(MOUSE_TYPES)) {
