@@ -13,16 +13,23 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 // its inline script rather than imported.
 const page = read("index.html");
 
-/** Returns the page's function `name`, whose source ends where `nextCode` begins. */
-function pageFunction(name, nextCode) {
-  const start = page.indexOf(`function ${name}(`);
+/**
+ * Returns the page's functions `names` as an object. They must sit together
+ * in the page, `names[0]` first, and their source ends where `nextCode` begins.
+ */
+function pageFunctions(names, nextCode) {
+  const start = page.indexOf(`function ${names[0]}(`);
   const end = page.indexOf(nextCode, start);
-  assert.ok(start >= 0 && end > start, `${name} not found in index.html`);
-  return new Function(`${page.slice(start, end)}; return ${name};`)();
+  assert.ok(start >= 0 && end > start, `${names[0]} not found in index.html`);
+  return new Function(`${page.slice(start, end)}; return { ${names.join(", ")} };`)();
 }
 
-const parseDemoMarkdown = pageFunction("parseDemoMarkdown", "function applyMarkdownText(");
-const ttydSocketUrl = pageFunction("ttydSocketUrl", "document.fonts.load(");
+const { parseDemoMarkdown } = pageFunctions(["parseDemoMarkdown"], "function applyMarkdownText(");
+const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
+const { timerToggled, timerView } = pageFunctions(
+  ["timerElapsedMs", "timerToggled", "timerView"],
+  "const TIMER_KEY",
+);
 
 const example = read("examples/demo.md");
 
@@ -88,4 +95,91 @@ test("connects without a trailing slash in the page address", () => {
 
 test("uses a secure socket for a secure page", () => {
   assert.equal(ttydSocketUrl(new URL("https://demo.example/3f9c/")), "wss://demo.example/3f9c/ws");
+});
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const START = 1_000_000;
+const freshTimer = (minutes = 30) => ({ minutes, startedAt: null, elapsedBeforeMs: 0, mode: "left" });
+
+test("a fresh timer shows its full length", () => {
+  assert.deepEqual(timerView(freshTimer(), START), {
+    time: "30:00",
+    label: "LEFT",
+    tone: "normal",
+    action: "Start",
+  });
+});
+
+test("a running timer counts down by the clock", () => {
+  const running = timerToggled(freshTimer(), START);
+  const view = timerView(running, START + SECOND);
+
+  assert.equal(view.time, "29:59");
+  assert.equal(view.action, "Pause");
+});
+
+test("a paused timer stands still and resumes where it stopped", () => {
+  const running = timerToggled(freshTimer(), START);
+  const paused = timerToggled(running, START + 10 * SECOND);
+  const later = START + 5 * MINUTE;
+
+  assert.equal(timerView(paused, later).time, "29:50");
+  assert.equal(timerView(paused, later).action, "Resume");
+
+  const resumed = timerToggled(paused, later);
+  assert.equal(timerView(resumed, later + 5 * SECOND).time, "29:45");
+});
+
+test("the last two minutes are a warning", () => {
+  const running = timerToggled(freshTimer(), START);
+
+  assert.equal(timerView(running, START + 28 * MINUTE - SECOND).tone, "normal");
+  assert.deepEqual(
+    { time: "02:00", tone: "warning" },
+    (({ time, tone }) => ({ time, tone }))(timerView(running, START + 28 * MINUTE)),
+  );
+});
+
+test("a timer past its length counts overtime", () => {
+  const running = timerToggled(freshTimer(), START);
+  const view = timerView(running, START + 31 * MINUTE + 12 * SECOND);
+
+  assert.equal(view.time, "+01:12");
+  assert.equal(view.label, "OVER");
+  assert.equal(view.tone, "over");
+});
+
+test("elapsed mode shows the time used", () => {
+  const running = timerToggled({ ...freshTimer(), mode: "elapsed" }, START);
+  const view = timerView(running, START + 31 * MINUTE + 12 * SECOND);
+
+  assert.equal(view.time, "31:12");
+  assert.equal(view.label, "ELAPSED");
+  assert.equal(view.tone, "over");
+});
+
+test("minutes run past 59", () => {
+  assert.equal(timerView(freshTimer(75), START).time, "75:00");
+});
+
+test("reads the talk length from a line under the title", () => {
+  assert.equal(parseDemoMarkdown("# Talk\n\nDuration: 30m\n\n## Deploy\n").minutes, 30);
+  assert.equal(parseDemoMarkdown("# Talk\nDuration: 45\n## Deploy\n").minutes, 45);
+});
+
+test("has no talk length without a usable line", () => {
+  assert.equal(parseDemoMarkdown("# Talk\n\n## Deploy\n").minutes, null);
+  assert.equal(parseDemoMarkdown("# Talk\nDuration: 0\n## Deploy\n").minutes, null);
+});
+
+test("treats a Duration line inside a step as talk track", () => {
+  const { minutes, steps } = parseDemoMarkdown("## Deploy\n\nDuration: 5m\n");
+
+  assert.equal(minutes, null);
+  assert.equal(steps[0].notes, "Duration: 5m");
+});
+
+test("the example script sets a ten minute talk", () => {
+  assert.equal(parseDemoMarkdown(example).minutes, 10);
 });

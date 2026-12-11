@@ -1,5 +1,7 @@
 # noslides sample demo
 
+Duration: 10m
+
 ## 01. Blank Slate | Show empty directory
 
 ```bash

@@ -494,8 +494,11 @@
     const sessionTitleEl = document.getElementById("sessionTitle");
 
     /**
-     * Parses Markdown format:
+     * Parses a demo script into { title, steps, minutes }.
+     * `minutes` is the talk length, or null when the script names none.
+     *
      * # Session Title
+     * Duration: 30m
      * ## Topic | Step Title
      * ```bash
      * command
@@ -506,6 +509,7 @@
     function parseDemoMarkdown(mdText) {
       const lines = mdText.replace(/\r\n/g, "\n").split("\n");
       let parsedTitle = "Live Demo Cockpit";
+      let parsedMinutes = null;
       const parsedSteps = [];
       let current = null;
       let inCodeBlock = false;
@@ -555,7 +559,12 @@
           continue;
         }
 
-        if (!current) continue;
+        if (!current) {
+          // "Duration: 30m" above the first step is the talk length.
+          const duration = trimmed.match(/^Duration:\s*(\d+)\s*m?$/i);
+          if (duration && Number(duration[1]) > 0) parsedMinutes = Number(duration[1]);
+          continue;
+        }
 
         if (trimmed.startsWith(">")) {
           current.pause = trimmed.replace(/^>\s*/, "").trim();
@@ -568,7 +577,7 @@
       }
 
       finalizeStep();
-      return { title: parsedTitle, steps: parsedSteps };
+      return { title: parsedTitle, steps: parsedSteps, minutes: parsedMinutes };
     }
 
     function applyMarkdownText(mdText) {
@@ -636,6 +645,61 @@
       }
       stepCounter.textContent = `${activeIdx + 1} /${steps.length}`;
     }
+
+    // TALK TIMER
+    // A timer is { minutes, startedAt, elapsedBeforeMs, mode }: the talk length,
+    // the clock time in ms it was last started at (null while stopped), the ms
+    // run before that start, and "left" or "elapsed" for what the display shows.
+    // Everything is computed from the clock, so a throttled tab loses no time.
+
+    /** Milliseconds the talk has run at clock time `now`, pauses excluded. */
+    function timerElapsedMs(timer, now) {
+      return timer.elapsedBeforeMs + (timer.startedAt === null ? 0 : now - timer.startedAt);
+    }
+
+    /** The timer after its Start/Pause/Resume button is pressed at `now`. */
+    function timerToggled(timer, now) {
+      return timer.startedAt === null
+        ? { ...timer, startedAt: now }
+        : { ...timer, startedAt: null, elapsedBeforeMs: timerElapsedMs(timer, now) };
+    }
+
+    /**
+     * What the timer row shows at `now`:
+     *   time    "MM:SS", or "+MM:SS" for overtime. Minutes run past 59.
+     *   label   "LEFT", "OVER" or "ELAPSED"
+     *   tone    "normal", "warning" in the last two minutes, "over" from zero on
+     *   action  the button's next action: "Start", "Pause" or "Resume"
+     */
+    function timerView(timer, now) {
+      const elapsedMs = timerElapsedMs(timer, now);
+      const remainingMs = timer.minutes * 60000 - elapsedMs;
+      const isOver = remainingMs <= 0;
+      const clock = (seconds) =>
+        `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+      let time, label;
+      if (timer.mode === "elapsed") {
+        time = clock(Math.floor(elapsedMs / 1000));
+        label = "ELAPSED";
+      } else if (isOver) {
+        time = `+${clock(Math.floor(-remainingMs / 1000))}`;
+        label = "OVER";
+      } else {
+        // Round up, so a fresh 30 minute timer reads 30:00 and not 29:59.
+        time = clock(Math.ceil(remainingMs / 1000));
+        label = "LEFT";
+      }
+
+      return {
+        time,
+        label,
+        tone: isOver ? "over" : remainingMs <= 120000 ? "warning" : "normal",
+        action: timer.startedAt !== null ? "Pause" : elapsedMs > 0 ? "Resume" : "Start",
+      };
+    }
+
+    const TIMER_KEY = "noslides_timer_v1";
 
     // Drag-and-Drop & File Picker Wiring
     const dropOverlay = document.getElementById("dropOverlay");
