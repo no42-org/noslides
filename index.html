@@ -462,6 +462,33 @@
       color: var(--sky-300);
       word-break: break-all;
       white-space: pre-wrap;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .cmd-paste {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      border-radius: 4px;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .cmd-paste:hover {
+      color: #ffffff;
+      background: rgba(14, 165, 233, 0.25);
+    }
+
+    .cmd-paste > svg {
+      pointer-events: none;
     }
 
     /* BOTTOM PANEL: 26% HEIGHT SPEAKER NOTES */
@@ -761,6 +788,8 @@
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
+    const PASTE_BUTTON = `<button class="cmd-paste" title="Paste into terminal" aria-label="Paste into terminal"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg></button>`;
+
     function renderSteps() {
       sessionTitleEl.textContent = sessionTitle;
       stepList.innerHTML = "";
@@ -773,9 +802,15 @@
             <div class="step-title">${escapeHtml(s.title)}</div>
             <div class="step-tag">${escapeHtml(s.topic)}</div>
           </div>
-          ${s.cmd ? `<div class="cmd-box">$ ${escapeHtml(s.cmd)}</div>` : ""}
+          ${s.cmd ? `<div class="cmd-box">${PASTE_BUTTON}<span>$ ${escapeHtml(s.cmd)}</span></div>` : ""}
         `;
         div.onclick = () => setActiveStep(i, true);
+        // The "$ " is decoration. The command goes to the terminal without it.
+        div.querySelector(".cmd-paste")?.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setActiveStep(i, true);
+          pasteIntoTerminal(s.cmd);
+        });
         stepList.appendChild(div);
 
         if (i < steps.length - 1) {
@@ -1032,7 +1067,7 @@
 
     // Wait for the font so xterm.js measures the right cell size. A failed font
     // download must not cost the terminal, so a rejection is ignored.
-    document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {
+    const terminalReady = document.fonts.load('18px "StageNerdFont"').catch(() => {}).then(() => {
       const term = new Terminal({
         fontFamily: '"StageNerdFont", "JetBrains Mono", monospace',
         fontSize: 18,
@@ -1072,7 +1107,21 @@
           ws.send(encoder.encode('1' + JSON.stringify({ columns: term.cols, rows: term.rows })));
         }
       });
+
+      return term;
     });
+
+    /**
+     * Puts `text` on the terminal's command line as a paste and gives the
+     * terminal the keyboard. Nothing runs until the presenter presses Enter,
+     * as long as the shell supports bracketed paste, which zsh, bash and fish do.
+     */
+    function pasteIntoTerminal(text) {
+      terminalReady.then((term) => {
+        term.paste(text);
+        term.focus();
+      });
+    }
 
     renderSteps();
   </script>
