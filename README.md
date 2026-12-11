@@ -92,11 +92,12 @@ The step shown when the page loads is not copied until you select it.
 | ttyd on port `7681` | Serves **`index.html`** and, over a WebSocket, the tmux session. Both sit under a secret path that changes on every start. |
 
 **`index.html`** is the whole cockpit: one file, no build step.
-It loads xterm.js and the Inter font from public CDNs, so the cockpit needs an internet connection.
+It loads xterm.js and the Inter and JetBrains Mono fonts from public CDNs, so the cockpit needs an internet connection.
 
 The terminal font is JetBrains Mono Nerd Font Mono.
-The cockpit uses your installed copy, and downloads it from a CDN when it is not installed.
-Install it to skip the 2.4 MB download:
+The cockpit uses your installed copy when the browser lets web pages see installed fonts.
+Otherwise it downloads the font from a CDN, 2.4 MB.
+Install it to skip the download where the browser allows it:
 
 ```sh
 brew install --cask font-jetbrains-mono-nerd-font
@@ -108,7 +109,7 @@ brew install --cask font-jetbrains-mono-nerd-font
 
 ## Run the tests
 
-The tests cover the Markdown parser and need Node.js.
+The tests cover the Markdown parser and the terminal address, and need Node.js.
 They are tested with Node.js 26.
 
 ```sh
