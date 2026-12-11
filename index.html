@@ -1227,7 +1227,7 @@
           };
           unanswered.add(done);
           if (sessionId) send(method, params, sessionId, done);
-          else waiting.push(() => command(method, params).then(done));
+          else waiting.push(() => send(method, params, sessionId, done));
         });
       }
 
@@ -1261,7 +1261,6 @@
       socket.onclose = () => {
         if (closed) return;
         closed = true;
-        waiting.splice(0).forEach((run) => run());
         answers.clear();
         unanswered.forEach((resolve) => resolve());
         onGone();

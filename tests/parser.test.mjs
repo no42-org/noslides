@@ -373,11 +373,12 @@ test("an empty command sends nothing", (t) => {
 });
 
 /**
- * Returns a stand-in for Chrome's debugging socket, already open and
- * attached: `sent` lists the messages the module sent, `chrome(message)`
- * delivers one from Chrome, and `seen` records the module's callbacks.
+ * Returns a module wired to a stand-in for Chrome's debugging socket, not yet
+ * open: `sent` lists the messages the module sent, `chrome(message)` delivers
+ * one from Chrome, `answer(method, result)` replies to the module's latest
+ * `method`, and `seen` records the module's callbacks.
  */
-function attachedAudienceBrowser() {
+function audienceBrowserOnFakeSocket() {
   const sent = [];
   const seen = { frames: [], addresses: [], gone: 0 };
   const socket = { send: (text) => sent.push(JSON.parse(text)) };
@@ -391,6 +392,7 @@ function attachedAudienceBrowser() {
   return { sent, seen, socket, browser, chrome, answer };
 }
 
+// Opens the socket and answers the module's two attach requests.
 function attach(t) {
   t.socket.onopen();
   t.answer("Target.getTargets", { targetInfos: [{ type: "service_worker", targetId: "W" }, { type: "page", targetId: "P", url: "about:blank" }] });
@@ -400,7 +402,7 @@ function attach(t) {
 const methods = (sent) => sent.map((m) => m.method);
 
 test("the module attaches to the page and starts the picture", () => {
-  const t = attachedAudienceBrowser();
+  const t = audienceBrowserOnFakeSocket();
   attach(t);
   assert.deepEqual(methods(t.sent), ["Target.getTargets", "Target.attachToTarget", "Page.enable", "Page.startScreencast"]);
   assert.deepEqual(t.sent[1].params, { targetId: "P", flatten: true });
@@ -410,7 +412,7 @@ test("the module attaches to the page and starts the picture", () => {
 });
 
 test("every frame is reported with the page size and acknowledged", () => {
-  const t = attachedAudienceBrowser();
+  const t = audienceBrowserOnFakeSocket();
   attach(t);
   t.chrome({ method: "Page.screencastFrame", sessionId: "S", params: { data: "JPEG", sessionId: 7, metadata: { deviceWidth: 1280, deviceHeight: 768 } } });
   assert.deepEqual(t.seen.frames, [["JPEG", { width: 1280, height: 768 }]]);
@@ -419,7 +421,7 @@ test("every frame is reported with the page size and acknowledged", () => {
 });
 
 test("the address follows the top frame only", () => {
-  const t = attachedAudienceBrowser();
+  const t = audienceBrowserOnFakeSocket();
   attach(t);
   t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "F", url: "https://a.example/" } } });
   t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "G", parentId: "F", url: "https://ad.example/" } } });
@@ -427,7 +429,7 @@ test("the address follows the top frame only", () => {
 });
 
 test("navigation and input become protocol messages on the page's session", () => {
-  const t = attachedAudienceBrowser();
+  const t = audienceBrowserOnFakeSocket();
   attach(t);
   const from = t.sent.length;
   t.browser.open("https://a.example/");
@@ -444,7 +446,7 @@ test("navigation and input become protocol messages on the page's session", () =
 });
 
 test("a URL opened before the page is attached opens once it is", () => {
-  const t = attachedAudienceBrowser();
+  const t = audienceBrowserOnFakeSocket();
   t.browser.open("https://a.example/");
   assert.deepEqual(t.sent, []);
   attach(t);
@@ -452,7 +454,7 @@ test("a URL opened before the page is attached opens once it is", () => {
 });
 
 test("raising resolves when Chrome has answered", async () => {
-  const t = attachedAudienceBrowser();
+  const t = audienceBrowserOnFakeSocket();
   attach(t);
   let raised = false;
   const done = t.browser.raise().then(() => { raised = true; });
@@ -464,7 +466,7 @@ test("raising resolves when Chrome has answered", async () => {
 });
 
 test("a closed audience browser is reported once and then ignored", async () => {
-  const t = attachedAudienceBrowser();
+  const t = audienceBrowserOnFakeSocket();
   attach(t);
   t.socket.onclose();
   assert.equal(t.seen.gone, 1);
@@ -473,4 +475,15 @@ test("a closed audience browser is reported once and then ignored", async () => 
   t.browser.mouse({ type: "mouseMoved", x: 1, y: 1 });
   await t.browser.raise();
   assert.equal(t.sent.length, from);
+});
+
+test("a call made before attachment resolves when the socket closes first", async () => {
+  const t = audienceBrowserOnFakeSocket();
+  t.socket.onopen();
+  const raised = t.browser.raise();
+  t.browser.open("https://a.example/");
+  t.socket.onclose();
+  await raised;
+  assert.equal(t.seen.gone, 1);
+  assert.deepEqual(methods(t.sent), ["Target.getTargets"]);
 });
