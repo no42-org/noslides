@@ -249,7 +249,7 @@ test("two runs of one command do not look the same", () => {
 });
 
 /**
- * Returns a typist on mock timers, the list its `send` appends to, and
+ * Returns a typist on mock timers, the list of what it forwarded, and
  * `elapse(ms)` to let time pass.
  */
 function typistOnMockTimers(t) {
@@ -271,18 +271,17 @@ test("a command is typed one character at a time", (t) => {
   assert.deepEqual(sent, ["l", "s", " ", "😀"]);
 });
 
-test("flushing sends the rest of the command at once", (t) => {
+test("other input completes the command first", (t) => {
   const { sent, elapse, typist } = typistOnMockTimers(t);
   typist.type("acme deploy -f config.yaml");
   elapse(200);
   const typed = sent.length;
   assert.ok(typed > 0 && typed < 26);
-  typist.flush();
-  assert.equal(sent.length, typed + 1);
-  assert.equal(sent.join(""), "acme deploy -f config.yaml");
+  typist.send("\r");
+  assert.equal(sent.length, typed + 2);
+  assert.equal(sent.join(""), "acme deploy -f config.yaml\r");
   elapse(3000);
-  typist.flush();
-  assert.equal(sent.length, typed + 1);
+  assert.equal(sent.length, typed + 2);
 });
 
 test("a second command completes the first before it is typed", (t) => {
@@ -297,7 +296,7 @@ test("a second command completes the first before it is typed", (t) => {
 test("an empty command sends nothing", (t) => {
   const { sent, elapse, typist } = typistOnMockTimers(t);
   typist.type("");
-  typist.flush();
   elapse(3000);
-  assert.deepEqual(sent, []);
+  typist.send("x");
+  assert.deepEqual(sent, ["x"]);
 });

@@ -1082,40 +1082,44 @@
     }
 
     /**
-     * Returns a typist that feeds text to `send` like a person at a keyboard.
-     * `type(text)` sends `text` one character per call, in the rhythm of
-     * keystrokeDelays. `flush()` sends what is left of it in one call, at once.
-     * Any new input finishes the typing in progress first: `type` flushes
-     * before it starts, and the caller flushes before it sends anything else.
-     * So text never arrives interleaved with other input.
+     * Returns a typist: the one way input reaches `forward`, so that text
+     * being typed never mixes with other input. `type(text)` forwards `text`
+     * like a person at a keyboard, one character per call in the rhythm of
+     * keystrokeDelays. `send(data)` forwards `data` at once. Both first
+     * forward, in one call, what is left of the text being typed.
      */
-    function createTypist(send, random = Math.random) {
+    function createTypist(forward, random = Math.random) {
       let chars = [];
       let delays = [];
       let timer;
 
+      function finishTyping() {
+        clearTimeout(timer);
+        if (chars.length > 0) forward(chars.join(""));
+        chars = [];
+      }
+
       function typeNext() {
         if (chars.length === 0) return;
         timer = setTimeout(() => {
-          send(chars.shift());
+          forward(chars.shift());
           typeNext();
         }, delays.shift());
       }
 
-      function flush() {
-        clearTimeout(timer);
-        if (chars.length > 0) send(chars.join(""));
-        chars = [];
-      }
-
       function type(text) {
-        flush();
+        finishTyping();
         chars = [...text];
         delays = keystrokeDelays(text, random);
         typeNext();
       }
 
-      return { type, flush };
+      function send(data) {
+        finishTyping();
+        forward(data);
+      }
+
+      return { type, send };
     }
 
     // Wait for the font so xterm.js measures the right cell size. A failed font
@@ -1148,18 +1152,14 @@
         if (type === '0') term.write(decoder.decode(data.subarray(1)));
       };
 
-      const sendInput = (data) => {
+      const typist = createTypist((data) => {
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(encoder.encode('0' + data));
         }
-      };
-      const typist = createTypist(sendInput);
-
-      // A presenter's key must land behind the whole command, never inside it.
-      term.onData((data) => {
-        typist.flush();
-        sendInput(data);
       });
+      // Through the typist, so a presenter's key lands behind a command that
+      // is still being typed, never inside it.
+      term.onData(typist.send);
 
       window.addEventListener('resize', () => {
         fitAddon.fit();
