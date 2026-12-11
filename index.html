@@ -1166,15 +1166,22 @@
     }
 
     /**
+     * Returns the modifier keys held during DOM event `e` as the `modifiers`
+     * bit field that the protocol's input events take.
+     */
+    function protocolModifiers(e) {
+      // Protocol modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8.
+      return (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+    }
+
+    /**
      * Returns the `Input.dispatchKeyEvent` parameters for a DOM `keydown` or
      * `keyup` event `e`, or null for a key the cockpit's own browser must
      * keep: any key with Cmd held.
      */
     function protocolKey(e) {
       if (e.metaKey) return null;
-      // Protocol modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8.
-      const modifiers = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 8 : 0);
-      const params = { key: e.key, code: e.code, windowsVirtualKeyCode: e.keyCode, modifiers };
+      const params = { key: e.key, code: e.code, windowsVirtualKeyCode: e.keyCode, modifiers: protocolModifiers(e) };
       if (e.type === "keyup") return { type: "keyUp", ...params };
       const text = e.key === "Enter" ? "\r" : e.key.length === 1 && !e.ctrlKey ? e.key : "";
       return text
