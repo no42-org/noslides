@@ -707,7 +707,7 @@
         <input class="browser-address" id="browserAddress" type="text" spellcheck="false" title="Address to open in the audience browser" />
         <div class="highlight-switch" title="Red glow around the audience pointer (Alt+H)">
           <span class="highlight-label">Glow</span>
-          <button class="highlight-btn active" data-highlight="off">Off</button>
+          <button class="highlight-btn" data-highlight="off">Off</button>
           <button class="highlight-btn" data-highlight="on">On</button>
           <button class="highlight-btn" data-highlight="auto">Auto</button>
         </div>
@@ -1734,7 +1734,7 @@
       sessionStorage.setItem(STAGE_KEY, name);
     }
 
-    let pointerHighlight = "off"; // the mode of the audience pointer's red glow
+    let pointerHighlight; // the mode of the audience pointer's red glow, set with the audience browser
 
     /**
      * Sets when the audience pointer has its red glow: "off", "on" or "auto"
@@ -1803,6 +1803,7 @@
       // Otherwise the next switch to that view would look like no change.
       showInPane(sessionStorage.getItem(STAGE_KEY) ?? "terminal");
       document.getElementById("stageToggle").hidden = false;
+      highlightPointer("auto");
       for (const button of document.querySelectorAll(".stage-btn")) {
         // Keep the focus where it is, so a click on the view already shown
         // does not leave the keyboard on the button.

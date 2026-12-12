@@ -169,9 +169,9 @@ The **Glow** switch next to the address field sets when:
 
 | Mode | The glow shows |
 | --- | --- |
-| **Off** | Never. This is the start setting. |
+| **Off** | Never. |
 | **On** | Always. |
-| **Auto** | While your mouse moves or clicks. It goes away after one second without either. |
+| **Auto** | While your mouse moves or clicks. It goes away after one second without either. This is the start setting. |
 
 **`Alt`** + **`H`** in the browser view steps through the three modes.
 The glow is faint. It turns strong while you hold a mouse button down and stays strong for a moment after you let go.
