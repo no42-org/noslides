@@ -428,6 +428,28 @@ test("a page that could not be reached is reported with the address that was tri
   assert.equal(t.seen.addresses.at(-1), "http://127.0.0.1:9/dashboard");
 });
 
+test("an address change without a page load is reported", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Page.navigatedWithinDocument", sessionId: "S", params: { frameId: "P", url: "https://a.example/app#/dashboard", navigationType: "historyApi" } });
+  assert.equal(t.seen.addresses.at(-1), "https://a.example/app#/dashboard");
+});
+
+test("an address change without a page load in an embedded frame is ignored", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  const before = t.seen.addresses.length;
+  t.chrome({ method: "Page.navigatedWithinDocument", sessionId: "S", params: { frameId: "G", url: "https://ad.example/#x", navigationType: "fragment" } });
+  assert.equal(t.seen.addresses.length, before);
+});
+
+test("the fragment of a loaded page is part of its address", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "P", url: "https://a.example/", urlFragment: "#top" } } });
+  assert.equal(t.seen.addresses.at(-1), "https://a.example/#top");
+});
+
 test("the module attaches to the audience page, not to a window Chrome opened by itself", () => {
   const t = audienceBrowserOnFakeSocket();
   t.socket.onopen();

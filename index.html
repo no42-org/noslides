@@ -1472,7 +1472,8 @@
      * highlightPointer(mode), raise() }`.
      * `onFrame(jpegBase64, { width, height })` gets each new picture of the
      * page and the page's size in CSS pixels. `onAddress(url)` gets the
-     * page's address, first on attach and then on every top-level navigation.
+     * page's address, first on attach and then each time the top-level
+     * address changes, with or without a page load.
      * A page that is not on the web, like the empty start page, has the
      * address "". A page that could not be reached has the address that
      * was tried.
@@ -1585,8 +1586,13 @@
           command("Page.screencastFrameAck", { sessionId: frameId });
         } else if (message.method === "Page.frameNavigated" && !message.params.frame.parentId) {
           // Chrome shows its error page under an address of its own.
-          const { url, unreachableUrl } = message.params.frame;
-          reportAddress(unreachableUrl || url);
+          // The part after "#" comes apart from the rest.
+          const { url, urlFragment = "", unreachableUrl } = message.params.frame;
+          reportAddress(unreachableUrl || url + urlFragment);
+        } else if (message.method === "Page.navigatedWithinDocument" && message.params.frameId === pageId) {
+          // A link to "#section" or a single-page app changed the address
+          // without loading a page. The top frame's id is the page's target id.
+          reportAddress(message.params.url);
         } else if (message.method === "Target.targetCreated") {
           // macOS makes Chrome open a new-tab window when its Dock icon is
           // clicked, because the audience window is an app window. Pages
