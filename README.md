@@ -8,6 +8,8 @@ The name is a nod to Kelsey Hightower's [nocode](https://github.com/kelseyhighto
 - **Your screen:** a cockpit page in the browser with the same live terminal, the demo steps and what to say at each one.
 - **Web steps:** with **`--browser`** the cockpit also shows a live picture of a second, audience-facing browser and drives it.
 
+![](./presenter-screen.png)
+
 ## Start a demo
 
 Install tmux and ttyd, then run **`./start-demo.sh`** from a clone of this repository.
