@@ -288,6 +288,20 @@ Expected output includes:
 - The clipboard between the cockpit and the audience browser, composed text input and audio do not work.
 - `--browser` has not been run on two displays by anyone yet.
 
+## Support noslides
+
+noslides is free and stays free.
+Every feature works without a donation.
+If it saves you a slide deck, you can chip in toward its upkeep:
+
+- [GitHub Sponsors](https://github.com/sponsors/indigo423)
+- [Ko-fi](https://ko-fi.com/indigo423)
+
+A donation buys nothing extra.
+It helps pay for the time spent on fixes and releases.
+Supporters who agree to be named are thanked in [SPONSORS.md](SPONSORS.md).
+Bug reports and pull requests help just as much.
+
 ## Licence
 
 noslides is licensed under the [Apache License 2.0](LICENSE).
