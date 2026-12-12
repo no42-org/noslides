@@ -517,9 +517,127 @@ test("every mouse event also places the pointer at its point", () => {
 test("only the two coordinates vary in the pointer's expression", () => {
   const expression = (params) => mouseMessages(params)[1].params.expression;
   const a = expression({ type: "mouseMoved", x: 300, y: 200 });
-  const b = expression({ type: "mousePressed", x: 7, y: 9, button: "right", clickCount: 2, modifiers: 8 });
+  const b = expression({ type: "mouseMoved", x: 7, y: 9, button: "right", clickCount: 2, modifiers: 8 });
   assert.equal(a.replace("300", "X").replace("200", "Y"), b.replace("7", "X").replace("9", "Y"));
-  assert.equal(a, "void (window.__noslidesPointer?.(300, 200))");
+  assert.equal(a, "void (window.__noslidesPointer?.(300, 200, false, false))");
+});
+
+// The pointer expressions sent by `calls(browser)` on an attached module.
+function pointerExpressions(calls) {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  const from = t.sent.length;
+  calls(t.browser);
+  return t.sent.slice(from).filter((m) => m.method === "Runtime.evaluate").map((m) => m.params.expression);
+}
+
+test("a highlighted pointer is placed as highlighted until that is turned off", () => {
+  const expressions = pointerExpressions((browser) => {
+    browser.highlightPointer("on");
+    browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+    browser.highlightPointer("off");
+    browser.mouse({ type: "mouseMoved", x: 301, y: 200 });
+  });
+  assert.deepEqual(expressions, [
+    "void (window.__noslidesPointer?.(300, 200, true, false))",
+    "void (window.__noslidesPointer?.(300, 200, false, false))",
+    "void (window.__noslidesPointer?.(301, 200, false, false))",
+  ]);
+});
+
+test("highlighting shows at once at the pointer's last point", () => {
+  const expressions = pointerExpressions((browser) => {
+    browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+    browser.highlightPointer("on");
+  });
+  assert.equal(expressions.at(-1), "void (window.__noslidesPointer?.(300, 200, true, false))");
+  assert.equal(expressions.length, 2);
+});
+
+test("the pointer is placed as pressed from a button press to its release", () => {
+  const expressions = pointerExpressions((browser) => {
+    browser.mouse({ type: "mouseMoved", x: 1, y: 2 });
+    browser.mouse({ type: "mousePressed", x: 1, y: 2, button: "left", clickCount: 1 });
+    browser.mouse({ type: "mouseMoved", x: 3, y: 2 });
+    browser.mouse({ type: "mouseReleased", x: 3, y: 2, button: "left", clickCount: 1 });
+    browser.mouse({ type: "mouseMoved", x: 4, y: 2 });
+  });
+  assert.deepEqual(expressions.map((e) => e.endsWith(", true))")), [false, true, true, false, false]);
+});
+
+// Whether each pointer placement sent by `calls(browser, elapse)` was
+// highlighted. `elapse(ms)` lets time pass on mock timers.
+function highlightsOverTime(t, calls) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const elapse = (ms) => {
+    for (let passed = 0; passed < ms; passed += 10) t.mock.timers.tick(10);
+  };
+  return pointerExpressions((browser) => calls(browser, elapse)).map((e) => e.includes(", true, "));
+}
+
+test("in auto mode the glow shows with a mouse event and goes after one second of stillness", (t) => {
+  const moved = (browser) => browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+  assert.deepEqual(highlightsOverTime(t, (browser, elapse) => {
+    browser.highlightPointer("auto");
+    moved(browser);
+    elapse(990);
+  }), [true]);
+  t.mock.timers.reset();
+  assert.deepEqual(highlightsOverTime(t, (browser, elapse) => {
+    browser.highlightPointer("auto");
+    moved(browser);
+    elapse(1000);
+    elapse(5000);
+  }), [true, false]);
+});
+
+test("in auto mode every mouse event starts the second again", (t) => {
+  assert.deepEqual(highlightsOverTime(t, (browser, elapse) => {
+    browser.highlightPointer("auto");
+    browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+    elapse(600);
+    browser.mouse({ type: "mousePressed", x: 300, y: 200, button: "left", clickCount: 1 });
+    elapse(600);
+    browser.mouse({ type: "mouseReleased", x: 300, y: 200, button: "left", clickCount: 1 });
+    elapse(990);
+  }), [true, true, true]);
+});
+
+test("auto mode chosen over a still pointer shows no glow, over a moving one it does", (t) => {
+  assert.deepEqual(highlightsOverTime(t, (browser, elapse) => {
+    browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+    elapse(2000);
+    browser.highlightPointer("auto");
+  }), [false, false]);
+  t.mock.timers.reset();
+  assert.deepEqual(highlightsOverTime(t, (browser, elapse) => {
+    browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+    elapse(500);
+    browser.highlightPointer("auto");
+    elapse(500);
+  }), [false, true, false]);
+});
+
+test("in on mode the glow stays over a still pointer", (t) => {
+  assert.deepEqual(highlightsOverTime(t, (browser, elapse) => {
+    browser.highlightPointer("on");
+    browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+    elapse(5000);
+  }), [true]);
+});
+
+test("highlighting a pointer that was never placed sends nothing yet", () => {
+  assert.deepEqual(pointerExpressions((browser) => browser.highlightPointer("on")), []);
+});
+
+test("only the modes on and auto highlight the pointer", () => {
+  for (const on of ["true); alert(1", 1, {}, "yes", true]) {
+    const expressions = pointerExpressions((browser) => {
+      browser.highlightPointer(on);
+      browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
+    });
+    assert.deepEqual(expressions, ["void (window.__noslidesPointer?.(300, 200, false, false))"], String(on));
+  }
 });
 
 test("a mouse event without a finite number for its point places no pointer", () => {

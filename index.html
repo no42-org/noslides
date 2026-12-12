@@ -169,7 +169,7 @@
       border-color: var(--indigo-400);
     }
 
-    .stage-toggle {
+    .stage-toggle, .highlight-switch {
       display: inline-flex;
       gap: 2px;
       padding: 2px;
@@ -180,7 +180,7 @@
 
     .stage-toggle[hidden] { display: none; }
 
-    .stage-btn {
+    .stage-btn, .highlight-btn {
       padding: 2px 10px;
       border-radius: 6px;
       font-family: var(--font-mono);
@@ -192,8 +192,15 @@
       cursor: pointer;
     }
 
-    .stage-btn:hover { color: #ffffff; }
-    .stage-btn.active { background: var(--indigo-500); color: #ffffff; }
+    .stage-btn:hover, .highlight-btn:hover { color: #ffffff; }
+    .stage-btn.active, .highlight-btn.active { background: var(--indigo-500); color: #ffffff; }
+
+    .highlight-label {
+      padding: 2px 4px 2px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--slate-400);
+    }
 
     .status-pill {
       display: inline-flex;
@@ -698,6 +705,12 @@
           </svg>
         </button>
         <input class="browser-address" id="browserAddress" type="text" spellcheck="false" title="Address to open in the audience browser" />
+        <div class="highlight-switch" title="Red glow around the audience pointer (Alt+H)">
+          <span class="highlight-label">Glow</span>
+          <button class="highlight-btn" data-highlight="off">Off</button>
+          <button class="highlight-btn" data-highlight="on">On</button>
+          <button class="highlight-btn" data-highlight="auto">Auto</button>
+        </div>
       </div>
       <div class="browser-picture">
         <canvas id="browserPicture" tabindex="0"></canvas>
@@ -1193,6 +1206,9 @@
       } else if (audience && e.altKey && e.code === "KeyB") {
         // By code, because Option+B types "∫" on macOS.
         showStage(stage === "terminal" ? "browser" : "terminal");
+      } else if (audience && stage === "browser" && e.altKey && e.code === "KeyH") {
+        const modes = ["off", "on", "auto"];
+        highlightPointer(modes[(modes.indexOf(pointerHighlight) + 1) % modes.length]);
       } else {
         return;
       }
@@ -1340,13 +1356,26 @@
       arrow.setAttribute("d", "M0 0V20L5 15.5L8.5 23.5L11.5 22.2L8 14.5H14.5Z");
       // Inline style properties beat the page's own rules for svg and path.
       Object.assign(arrow.style, { fill: "#fff", stroke: "#000", strokeWidth: "1.5px", strokeLinejoin: "round" });
-      pointer.append(arrow);
+      // A red disc around the tip, for an audience that has lost the pointer.
+      const glow = document.createElementNS(svg, "circle");
+      glow.setAttribute("r", "9");
+      Object.assign(glow.style, {
+        fill: "rgba(255, 0, 0, 0.6)", stroke: "#f00", strokeWidth: "2px",
+        filter: "drop-shadow(0 0 3px #f00) drop-shadow(0 0 6px #f00)",
+      });
+      pointer.append(glow, arrow);
       Object.assign(pointer.style, {
         position: "fixed", left: "0", top: "0", margin: "0", width: "16px", height: "25px", overflow: "visible",
         zIndex: "2147483647", pointerEvents: "none", transition: "none",
       });
-      window.__noslidesPointer = (x, y) => {
+      window.__noslidesPointer = (x, y, highlighted, pressed) => {
         pointer.style.transform = "translate(" + x + "px, " + y + "px)";
+        glow.style.display = highlighted ? "inline" : "none";
+        // Faint, so it hides little of the page. Strong while a button is
+        // down, and for a moment after it, so the audience sees even a
+        // quick click: the fade back starts 400 ms after the release.
+        glow.style.transition = pressed ? "none" : "opacity 200ms linear 400ms";
+        glow.style.opacity = pressed ? "1" : "0.4";
         // Appended again if the page has replaced or removed it.
         if (!pointer.isConnected) document.documentElement?.append(pointer);
       };
@@ -1355,10 +1384,12 @@
     /**
      * Returns a JavaScript expression that shows the pointer of
      * `POINTER_SCRIPT` at (`x`, `y`) in page CSS pixels, or null when either
-     * is not a finite number. The expression does nothing in a page where
-     * the script has not run, and it evaluates to undefined.
+     * is not a finite number. The pointer gets a red glow when `highlighted`
+     * is true, and none for any other value. The glow is faint, and strong
+     * when `pressed` is true. The expression does nothing in
+     * a page where the script has not run, and it evaluates to undefined.
      */
-    function pointerExpression(x, y) {
+    function pointerExpression(x, y, highlighted, pressed) {
       // The values come from the cockpit's mouse events, but the expression
       // runs in the audience page, so it must never carry anything else.
       // Only a value of type number passes, and a finite number turns into a
@@ -1366,13 +1397,14 @@
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
       // `void` keeps a page that replaced the function from sending its
       // return value back to the cockpit on every move.
-      return `void (window.__noslidesPointer?.(${x}, ${y}))`;
+      return `void (window.__noslidesPointer?.(${x}, ${y}, ${highlighted === true}, ${pressed === true}))`;
     }
 
     /**
      * Drives the audience Chrome over `socket`, a WebSocket to its
      * browser-level debugging address, and returns
-     * `{ open(url), back(), reload(), mouse(params), key(params), raise() }`.
+     * `{ open(url), back(), reload(), mouse(params), key(params),
+     * highlightPointer(mode), raise() }`.
      * `onFrame(jpegBase64, { width, height })` gets each new picture of the
      * page and the page's size in CSS pixels. `onAddress(url)` gets the
      * page's address, first on attach and then on every top-level navigation.
@@ -1385,6 +1417,12 @@
      * page to attach to.
      * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
      * page CSS pixels, and also shows a pointer at that point in the page.
+     * `highlightPointer(mode)` sets when that pointer has a red glow, from
+     * now on and on every later page: always with "on", never with "off"
+     * or any other value, and with "auto" from each `mouse` call until one
+     * second has passed without another. It starts as "off". The glow is
+     * stronger from a `mousePressed` until shortly after the next
+     * `mouseReleased`.
      * `key` takes the result of `protocolKey`.
      * Every method may be called at any time. Calls made before the module
      * has attached to the page are sent once it has. Calls after the page
@@ -1401,6 +1439,8 @@
       let lost = false;
       const answers = new Map(); // message id -> callback for Chrome's answer
       const waiting = []; // sends held back until the page is attached
+      let stillTimer; // ends `pointer.moving` one second after the last mouse call
+      const pointer = { x: null, y: null, mode: "off", moving: false, pressed: false }; // x and y in page CSS pixels, null until first placed
       const reportAddress = (url) => onAddress(/^https?:/.test(url) ? url : "");
       const unanswered = new Set(); // resolvers of command promises, released when the page is lost
 
@@ -1458,6 +1498,14 @@
         });
       }
 
+      // The page forgets the pointer on every navigation, so each placement
+      // carries all of it.
+      function placePointer() {
+        const highlighted = pointer.mode === "on" || (pointer.mode === "auto" && pointer.moving);
+        const expression = pointerExpression(pointer.x, pointer.y, highlighted, pointer.pressed);
+        if (expression) command("Runtime.evaluate", { expression });
+      }
+
       socket.onopen = attach;
       socket.onmessage = (event) => {
         if (lost) return;
@@ -1492,8 +1540,21 @@
         reload: () => void command("Page.reload"),
         mouse: (params) => {
           command("Input.dispatchMouseEvent", params);
-          const expression = pointerExpression(params.x, params.y);
-          if (expression) command("Runtime.evaluate", { expression });
+          pointer.x = params.x;
+          pointer.y = params.y;
+          if (params.type === "mousePressed") pointer.pressed = true;
+          if (params.type === "mouseReleased") pointer.pressed = false;
+          pointer.moving = true;
+          clearTimeout(stillTimer);
+          stillTimer = setTimeout(() => {
+            pointer.moving = false;
+            if (pointer.mode === "auto") placePointer();
+          }, 1000);
+          placePointer();
+        },
+        highlightPointer: (mode) => {
+          pointer.mode = mode;
+          placePointer();
         },
         key: (params) => void command("Input.dispatchKeyEvent", params),
         raise: () => command("Page.bringToFront").then(() => {}),
@@ -1673,6 +1734,21 @@
       sessionStorage.setItem(STAGE_KEY, name);
     }
 
+    let pointerHighlight; // the mode of the audience pointer's red glow, set with the audience browser
+
+    /**
+     * Sets when the audience pointer has its red glow: "off", "on" or "auto"
+     * (only while the mouse moves). Only for a cockpit with an audience
+     * browser.
+     */
+    function highlightPointer(mode) {
+      pointerHighlight = mode;
+      for (const button of document.querySelectorAll(".highlight-btn")) {
+        button.classList.toggle("active", button.dataset.highlight === mode);
+      }
+      audience.highlightPointer(mode);
+    }
+
     /**
      * Shows `name`, "terminal" or "browser", in the main pane, brings the
      * matching window to the front on the projector and gives the keyboard
@@ -1727,6 +1803,7 @@
       // Otherwise the next switch to that view would look like no change.
       showInPane(sessionStorage.getItem(STAGE_KEY) ?? "terminal");
       document.getElementById("stageToggle").hidden = false;
+      highlightPointer("auto");
       for (const button of document.querySelectorAll(".stage-btn")) {
         // Keep the focus where it is, so a click on the view already shown
         // does not leave the keyboard on the button.
@@ -1774,6 +1851,12 @@
         audience.open(url);
         picture.focus();
       });
+      for (const button of document.querySelectorAll(".highlight-btn")) {
+        button.addEventListener("click", () => {
+          highlightPointer(button.dataset.highlight);
+          picture.focus();
+        });
+      }
       document.getElementById("browserBack").addEventListener("click", () => {
         audience.back();
         picture.focus();
