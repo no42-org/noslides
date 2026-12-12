@@ -1360,7 +1360,9 @@
         pointer.style.transform = "translate(" + x + "px, " + y + "px)";
         glow.style.display = highlighted ? "inline" : "none";
         // Faint, so it hides little of the page. Strong while a button is
-        // down, so the audience sees the click.
+        // down, and for a moment after it, so the audience sees even a
+        // quick click: the fade back starts 400 ms after the release.
+        glow.style.transition = pressed ? "none" : "opacity 200ms linear 400ms";
         glow.style.opacity = pressed ? "1" : "0.4";
         // Appended again if the page has replaced or removed it.
         if (!pointer.isConnected) document.documentElement?.append(pointer);
@@ -1405,7 +1407,8 @@
      * page CSS pixels, and also shows a pointer at that point in the page.
      * `highlightPointer(true)` gives that pointer a red glow, at once and on
      * every later page, until `highlightPointer(false)`. The glow is
-     * stronger from a `mousePressed` to the next `mouseReleased`.
+     * stronger from a `mousePressed` until shortly after the next
+     * `mouseReleased`.
      * `key` takes the result of `protocolKey`.
      * Every method may be called at any time. Calls made before the module
      * has attached to the page are sent once it has. Calls after the page

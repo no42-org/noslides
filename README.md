@@ -165,7 +165,7 @@ The audience browser shows a pointer where your mouse is, also over embedded fra
 It appears after the first mouse event on each new page.
 When your mouse leaves the picture, the pointer stays at its last spot.
 **`Alt`** + **`H`** in the browser view gives the pointer a red glow, so the audience finds it faster. Press it again to remove the glow.
-The glow is faint and turns strong while you hold a mouse button down.
+The glow is faint. It turns strong while you hold a mouse button down and stays strong for a moment after you let go.
 The cockpit adds two things to each page: the pointer and one global function that places it.
 With the picture focused, key presses go to the page as well.
 Keys with **`Alt`** that the cockpit uses for itself stay with the cockpit.
