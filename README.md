@@ -53,9 +53,9 @@ Detach from tmux or exit its shell to stop the demo.
 The script then stops its background ttyd server.
 After a detach the tmux session `demo` keeps running until the next start replaces it.
 
-Tested on macOS without `--browser`.
-Parts of `--browser` were tried one by one, but a full run has not been tested end to end yet.
-Chrome as the default browser has not been tested with `--browser` either.
+Tested on macOS.
+`--browser` was run end to end on one display with Safari as the default browser.
+Chrome as the default browser has not been tested with `--browser`.
 The audience browser has not been run on two displays yet.
 The script calls **`open`** to launch the browser, so on Linux change that line to `xdg-open`.
 
