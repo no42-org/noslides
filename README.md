@@ -137,7 +137,10 @@ After each switch the keyboard stays with the cockpit, so **`Alt`** + arrows kee
 
 The clipboard icon always shows the terminal and does not open the step's URL again, so a page you worked in is not reloaded.
 A step with a URL shows the address on its card.
-Without an audience browser the card shows the address and nothing switches.
+The whole card of such a step is teal, so you see in the runbook where the view changes.
+The **Browser** button in the header toggle is teal too while the browser view shows.
+Without an audience browser nothing switches.
+The card is grey then, with a red warning that the step needs **`--browser`**.
 The cockpit shows the terminal when it loads.
 A reload of the cockpit tab keeps the view you were in and leaves the projector alone.
 
@@ -254,7 +257,7 @@ The page needs only Chrome's own protocol and the terminal connection it already
 
 ## Run the tests
 
-The tests cover the Markdown parser including `url` blocks, the URL rule, the timer, the terminal address, the typing of commands, the choice of view for a step, the mapping from a point on the picture to a point in the page, the translation of key presses, and the audience browser module against a fake socket.
+The tests cover the Markdown parser including `url` blocks, the URL rule, the timer, the terminal address, the typing of commands, the choice of view for a step, the mark on a step with a URL, the mapping from a point on the picture to a point in the page, the translation of key presses, and the audience browser module against a fake socket.
 They need Node.js.
 They are tested with Node.js 26.
 
@@ -265,7 +268,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 72
+ℹ pass 76
 ℹ fail 0
 ```
 
