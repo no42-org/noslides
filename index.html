@@ -169,7 +169,7 @@
       border-color: var(--indigo-400);
     }
 
-    .stage-toggle {
+    .stage-toggle, .highlight-switch {
       display: inline-flex;
       gap: 2px;
       padding: 2px;
@@ -180,7 +180,7 @@
 
     .stage-toggle[hidden] { display: none; }
 
-    .stage-btn {
+    .stage-btn, .highlight-btn {
       padding: 2px 10px;
       border-radius: 6px;
       font-family: var(--font-mono);
@@ -192,8 +192,15 @@
       cursor: pointer;
     }
 
-    .stage-btn:hover { color: #ffffff; }
-    .stage-btn.active { background: var(--indigo-500); color: #ffffff; }
+    .stage-btn:hover, .highlight-btn:hover { color: #ffffff; }
+    .stage-btn.active, .highlight-btn.active { background: var(--indigo-500); color: #ffffff; }
+
+    .highlight-label {
+      padding: 2px 4px 2px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--slate-400);
+    }
 
     .status-pill {
       display: inline-flex;
@@ -698,6 +705,12 @@
           </svg>
         </button>
         <input class="browser-address" id="browserAddress" type="text" spellcheck="false" title="Address to open in the audience browser" />
+        <div class="highlight-switch" title="Red glow around the audience pointer (Alt+H)">
+          <span class="highlight-label">Glow</span>
+          <button class="highlight-btn active" data-highlight="off">Off</button>
+          <button class="highlight-btn" data-highlight="on">On</button>
+          <button class="highlight-btn" data-highlight="auto">Auto</button>
+        </div>
       </div>
       <div class="browser-picture">
         <canvas id="browserPicture" tabindex="0"></canvas>
@@ -1184,7 +1197,6 @@
     // With an audience browser the cockpit keeps both halves of its key
     // combinations: the keyup of a key whose keydown it kept goes nowhere else
     // either, so the audience page never sees half a key press.
-    let pointerHighlighted = false; // whether the audience pointer has its red glow
     const keptKeys = new Set(); // `code` of each key held down whose keydown the cockpit kept
     window.addEventListener("keydown", (e) => {
       if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowRight")) {
@@ -1195,8 +1207,8 @@
         // By code, because Option+B types "∫" on macOS.
         showStage(stage === "terminal" ? "browser" : "terminal");
       } else if (audience && stage === "browser" && e.altKey && e.code === "KeyH") {
-        pointerHighlighted = !pointerHighlighted;
-        audience.highlightPointer(pointerHighlighted);
+        const modes = ["off", "on", "auto"];
+        highlightPointer(modes[(modes.indexOf(pointerHighlight) + 1) % modes.length]);
       } else {
         return;
       }
@@ -1392,7 +1404,7 @@
      * Drives the audience Chrome over `socket`, a WebSocket to its
      * browser-level debugging address, and returns
      * `{ open(url), back(), reload(), mouse(params), key(params),
-     * highlightPointer(on), raise() }`.
+     * highlightPointer(mode), raise() }`.
      * `onFrame(jpegBase64, { width, height })` gets each new picture of the
      * page and the page's size in CSS pixels. `onAddress(url)` gets the
      * page's address, first on attach and then on every top-level navigation.
@@ -1405,8 +1417,10 @@
      * page to attach to.
      * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
      * page CSS pixels, and also shows a pointer at that point in the page.
-     * `highlightPointer(true)` gives that pointer a red glow, at once and on
-     * every later page, until `highlightPointer(false)`. The glow is
+     * `highlightPointer(mode)` sets when that pointer has a red glow, from
+     * now on and on every later page: always with "on", never with "off"
+     * or any other value, and with "auto" from each `mouse` call until one
+     * second has passed without another. It starts as "off". The glow is
      * stronger from a `mousePressed` until shortly after the next
      * `mouseReleased`.
      * `key` takes the result of `protocolKey`.
@@ -1425,7 +1439,8 @@
       let lost = false;
       const answers = new Map(); // message id -> callback for Chrome's answer
       const waiting = []; // sends held back until the page is attached
-      const pointer = { x: null, y: null, highlighted: false, pressed: false }; // x and y in page CSS pixels, null until first placed
+      let stillTimer; // ends `pointer.moving` one second after the last mouse call
+      const pointer = { x: null, y: null, mode: "off", moving: false, pressed: false }; // x and y in page CSS pixels, null until first placed
       const reportAddress = (url) => onAddress(/^https?:/.test(url) ? url : "");
       const unanswered = new Set(); // resolvers of command promises, released when the page is lost
 
@@ -1486,7 +1501,8 @@
       // The page forgets the pointer on every navigation, so each placement
       // carries all of it.
       function placePointer() {
-        const expression = pointerExpression(pointer.x, pointer.y, pointer.highlighted, pointer.pressed);
+        const highlighted = pointer.mode === "on" || (pointer.mode === "auto" && pointer.moving);
+        const expression = pointerExpression(pointer.x, pointer.y, highlighted, pointer.pressed);
         if (expression) command("Runtime.evaluate", { expression });
       }
 
@@ -1528,10 +1544,16 @@
           pointer.y = params.y;
           if (params.type === "mousePressed") pointer.pressed = true;
           if (params.type === "mouseReleased") pointer.pressed = false;
+          pointer.moving = true;
+          clearTimeout(stillTimer);
+          stillTimer = setTimeout(() => {
+            pointer.moving = false;
+            if (pointer.mode === "auto") placePointer();
+          }, 1000);
           placePointer();
         },
-        highlightPointer: (on) => {
-          pointer.highlighted = on;
+        highlightPointer: (mode) => {
+          pointer.mode = mode;
           placePointer();
         },
         key: (params) => void command("Input.dispatchKeyEvent", params),
@@ -1712,6 +1734,21 @@
       sessionStorage.setItem(STAGE_KEY, name);
     }
 
+    let pointerHighlight = "off"; // the mode of the audience pointer's red glow
+
+    /**
+     * Sets when the audience pointer has its red glow: "off", "on" or "auto"
+     * (only while the mouse moves). Only for a cockpit with an audience
+     * browser.
+     */
+    function highlightPointer(mode) {
+      pointerHighlight = mode;
+      for (const button of document.querySelectorAll(".highlight-btn")) {
+        button.classList.toggle("active", button.dataset.highlight === mode);
+      }
+      audience.highlightPointer(mode);
+    }
+
     /**
      * Shows `name`, "terminal" or "browser", in the main pane, brings the
      * matching window to the front on the projector and gives the keyboard
@@ -1813,6 +1850,12 @@
         audience.open(url);
         picture.focus();
       });
+      for (const button of document.querySelectorAll(".highlight-btn")) {
+        button.addEventListener("click", () => {
+          highlightPointer(button.dataset.highlight);
+          picture.focus();
+        });
+      }
       document.getElementById("browserBack").addEventListener("click", () => {
         audience.back();
         picture.focus();

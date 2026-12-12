@@ -164,7 +164,16 @@ Mouse moves, clicks and the scroll wheel on the picture act at the matching plac
 The audience browser shows a pointer where your mouse is, also over embedded frames.
 It appears after the first mouse event on each new page.
 When your mouse leaves the picture, the pointer stays at its last spot.
-**`Alt`** + **`H`** in the browser view gives the pointer a red glow, so the audience finds it faster. Press it again to remove the glow.
+The pointer can have a red glow, so the audience finds it faster.
+The **Glow** switch next to the address field sets when:
+
+| Mode | The glow shows |
+| --- | --- |
+| **Off** | Never. This is the start setting. |
+| **On** | Always. |
+| **Auto** | While your mouse moves or clicks. It goes away after one second without either. |
+
+**`Alt`** + **`H`** in the browser view steps through the three modes.
 The glow is faint. It turns strong while you hold a mouse button down and stays strong for a moment after you let go.
 The cockpit adds two things to each page: the pointer and one global function that places it.
 With the picture focused, key presses go to the page as well.
@@ -256,7 +265,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 67
+ℹ pass 71
 ℹ fail 0
 ```
 
