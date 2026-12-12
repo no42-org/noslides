@@ -44,6 +44,9 @@
       --amber-300: #fcd34d;
       --red-400: #f87171;
       --sky-300: #7dd3fc;
+      /* Teal marks the audience browser: its switch and the steps that show it. */
+      --teal-500: #14b8a6;
+      --teal-300: #5eead4;
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
       --font-mono: 'StageNerdFont', 'JetBrains Mono', monospace;
     }
@@ -194,6 +197,8 @@
 
     .stage-btn:hover, .highlight-btn:hover { color: #ffffff; }
     .stage-btn.active, .highlight-btn.active { background: var(--indigo-500); color: #ffffff; }
+    /* Dark text: white on teal is too faint at this size. */
+    .stage-btn[data-stage="browser"].active { background: var(--teal-500); color: var(--cockpit-950); }
 
     .highlight-label {
       padding: 2px 4px 2px 8px;
@@ -493,6 +498,42 @@
       box-shadow: 0 6px 20px rgba(15, 23, 42, 0.7);
     }
 
+    /* A step that shows the audience browser carries the Browser switch's colour. */
+    .step-card.browser {
+      background: rgba(20, 184, 166, 0.16);
+      border-color: var(--teal-500);
+    }
+
+    .step-card.browser:hover,
+    .step-card.browser.active { background: rgba(20, 184, 166, 0.22); }
+
+    /* A step with a URL in a cockpit without an audience browser: it will not work. */
+    .step-card.no-browser {
+      background: var(--slate-800);
+      border-color: var(--slate-700);
+    }
+
+    .step-card.no-browser:hover { border-color: var(--slate-500); }
+    .step-card.no-browser.active { border-color: var(--slate-400); }
+
+    .step-card.no-browser .url-box {
+      background: none;
+      border-color: var(--slate-500);
+      color: var(--slate-300);
+    }
+
+    .step-warning {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--slate-300);
+    }
+
+    .step-warning svg { flex-shrink: 0; color: var(--red-400); }
+
     .step-connector {
       flex-shrink: 0;
       display: flex;
@@ -508,6 +549,9 @@
       color: var(--indigo-400);
       opacity: 0.95;
     }
+
+    .step-connector.from-active.browser { color: var(--teal-300); }
+    .step-connector.from-active.no-browser { color: var(--slate-400); }
 
     .step-header-row {
       display: flex;
@@ -538,6 +582,9 @@
       color: var(--indigo-300);
     }
 
+    .step-card.browser.active .step-tag { color: var(--teal-300); }
+    .step-card.no-browser.active .step-tag { color: var(--slate-300); }
+
     .cmd-box {
       background: rgba(14, 165, 233, 0.08);
       border: 1px solid rgba(14, 165, 233, 0.3);
@@ -555,6 +602,7 @@
     }
 
     .url-box + .cmd-box { margin-top: 6px; }
+    .step-warning + .cmd-box { margin-top: 8px; }
 
     .cmd-paste {
       flex-shrink: 0;
@@ -928,12 +976,16 @@
 
     const PASTE_BUTTON = `<button class="cmd-paste" title="Type into terminal" aria-label="Type into terminal"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg></button>`;
 
+    const NO_BROWSER_WARNING = `<div class="step-warning"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg><span>This step needs the audience browser. Start the demo with <code>./start-demo.sh --browser</code>.</span></div>`;
+
     function renderSteps() {
       sessionTitleEl.textContent = sessionTitle;
       stepList.innerHTML = "";
       steps.forEach((s, i) => {
+        const mark = stepMark(s, audience !== null);
         const div = document.createElement("div");
-        div.className = "step-card" + (i === activeIdx ? " active" : "");
+        const active = i === activeIdx;
+        div.className = ["step-card", mark, active && "active"].filter(Boolean).join(" ");
         div.dataset.stepIdx = i;
         div.innerHTML = `
           <div class="step-header-row">
@@ -941,6 +993,7 @@
             <div class="step-tag">${escapeHtml(s.topic)}</div>
           </div>
           ${s.url ? `<div class="cmd-box url-box"><span>${escapeHtml(s.url)}</span></div>` : ""}
+          ${mark === "no-browser" ? NO_BROWSER_WARNING : ""}
           ${s.cmd ? `<div class="cmd-box">${PASTE_BUTTON}<span>$ ${escapeHtml(s.cmd)}</span></div>` : ""}
         `;
         div.onclick = () => presentStep(i);
@@ -955,7 +1008,8 @@
 
         if (i < steps.length - 1) {
           const arrow = document.createElement("div");
-          arrow.className = "step-connector" + (i === activeIdx ? " from-active" : "");
+          // The arrow below a step carries that step's mark.
+          arrow.className = ["step-connector", mark, active && "from-active"].filter(Boolean).join(" ");
           arrow.innerHTML = `
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v15m0 0l-5-5m5 5l5-5" />
@@ -1300,6 +1354,17 @@
     function stageForStep(step, current) {
       if (step.url) return "browser";
       return step.cmd ? "terminal" : current;
+    }
+
+    /**
+     * Returns how the runbook marks `step`: "browser" for a step that shows
+     * the audience browser, "no-browser" for a step with a URL in a cockpit
+     * without an audience browser, where it will not work, and "" for a
+     * step without a URL.
+     */
+    function stepMark(step, hasAudienceBrowser) {
+      if (!step.url) return "";
+      return hasAudienceBrowser ? "browser" : "no-browser";
     }
 
     /**

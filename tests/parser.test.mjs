@@ -26,8 +26,8 @@ function pageFunctions(names, nextCode) {
 }
 
 const { webAddress, parseDemoMarkdown } = pageFunctions(["webAddress", "parseDemoMarkdown"], "function applyMarkdownText(");
-const { stageForStep, pagePoint, protocolKey, createAudienceBrowser, POINTER_SCRIPT } = pageFunctions(
-  ["stageForStep", "pagePoint", "protocolKey", "createAudienceBrowser", "POINTER_SCRIPT"],
+const { stageForStep, stepMark, pagePoint, protocolKey, createAudienceBrowser, POINTER_SCRIPT } = pageFunctions(
+  ["stageForStep", "stepMark", "pagePoint", "protocolKey", "createAudienceBrowser", "POINTER_SCRIPT"],
   "// Wait for the font",
 );
 const { ttydSocketUrl } = pageFunctions(["ttydSocketUrl"], "// Wait for the font");
@@ -751,4 +751,24 @@ test("a call made before attachment resolves when the socket closes first", asyn
   await raised;
   assert.equal(t.seen.gone, 1);
   assert.deepEqual(methods(t.sent), ["Target.getTargets"]);
+});
+
+test("a step with a URL is marked as a browser step when there is an audience browser", () => {
+  assert.equal(stepMark({ url: "http://a.example/", cmd: "" }, true), "browser");
+});
+
+test("a step with a URL and a command gets the browser mark only", () => {
+  assert.equal(stepMark({ url: "http://a.example/", cmd: "ls" }, true), "browser");
+});
+
+test("a step with a URL is marked as not working without an audience browser", () => {
+  assert.equal(stepMark({ url: "http://a.example/", cmd: "" }, false), "no-browser");
+  assert.equal(stepMark({ url: "http://a.example/", cmd: "ls" }, false), "no-browser");
+});
+
+test("a step without a URL has no mark", () => {
+  for (const hasAudienceBrowser of [true, false]) {
+    assert.equal(stepMark({ url: "", cmd: "ls" }, hasAudienceBrowser), "");
+    assert.equal(stepMark({ url: "", cmd: "" }, hasAudienceBrowser), "");
+  }
 });
