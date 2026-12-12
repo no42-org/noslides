@@ -421,6 +421,13 @@ test("a page that is not on the web is reported without an address", () => {
   assert.deepEqual(t.seen.addresses, ["", ""]);
 });
 
+test("a page that could not be reached is reported with the address that was tried", () => {
+  const t = audienceBrowserOnFakeSocket();
+  attach(t);
+  t.chrome({ method: "Page.frameNavigated", sessionId: "S", params: { frame: { id: "F", url: "chrome-error://chromewebdata/", unreachableUrl: "http://127.0.0.1:9/dashboard" } } });
+  assert.equal(t.seen.addresses.at(-1), "http://127.0.0.1:9/dashboard");
+});
+
 test("the module attaches to the audience page, not to a window Chrome opened by itself", () => {
   const t = audienceBrowserOnFakeSocket();
   t.socket.onopen();

@@ -265,7 +265,7 @@ node --test tests/
 Expected output includes:
 
 ```
-ℹ pass 71
+ℹ pass 72
 ℹ fail 0
 ```
 
