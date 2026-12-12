@@ -517,9 +517,9 @@ test("every mouse event also places the pointer at its point", () => {
 test("only the two coordinates vary in the pointer's expression", () => {
   const expression = (params) => mouseMessages(params)[1].params.expression;
   const a = expression({ type: "mouseMoved", x: 300, y: 200 });
-  const b = expression({ type: "mousePressed", x: 7, y: 9, button: "right", clickCount: 2, modifiers: 8 });
+  const b = expression({ type: "mouseMoved", x: 7, y: 9, button: "right", clickCount: 2, modifiers: 8 });
   assert.equal(a.replace("300", "X").replace("200", "Y"), b.replace("7", "X").replace("9", "Y"));
-  assert.equal(a, "void (window.__noslidesPointer?.(300, 200, false))");
+  assert.equal(a, "void (window.__noslidesPointer?.(300, 200, false, false))");
 });
 
 // The pointer expressions sent by `calls(browser)` on an attached module.
@@ -539,9 +539,9 @@ test("a highlighted pointer is placed as highlighted until that is turned off", 
     browser.mouse({ type: "mouseMoved", x: 301, y: 200 });
   });
   assert.deepEqual(expressions, [
-    "void (window.__noslidesPointer?.(300, 200, true))",
-    "void (window.__noslidesPointer?.(300, 200, false))",
-    "void (window.__noslidesPointer?.(301, 200, false))",
+    "void (window.__noslidesPointer?.(300, 200, true, false))",
+    "void (window.__noslidesPointer?.(300, 200, false, false))",
+    "void (window.__noslidesPointer?.(301, 200, false, false))",
   ]);
 });
 
@@ -550,8 +550,19 @@ test("highlighting shows at once at the pointer's last point", () => {
     browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
     browser.highlightPointer(true);
   });
-  assert.equal(expressions.at(-1), "void (window.__noslidesPointer?.(300, 200, true))");
+  assert.equal(expressions.at(-1), "void (window.__noslidesPointer?.(300, 200, true, false))");
   assert.equal(expressions.length, 2);
+});
+
+test("the pointer is placed as pressed from a button press to its release", () => {
+  const expressions = pointerExpressions((browser) => {
+    browser.mouse({ type: "mouseMoved", x: 1, y: 2 });
+    browser.mouse({ type: "mousePressed", x: 1, y: 2, button: "left", clickCount: 1 });
+    browser.mouse({ type: "mouseMoved", x: 3, y: 2 });
+    browser.mouse({ type: "mouseReleased", x: 3, y: 2, button: "left", clickCount: 1 });
+    browser.mouse({ type: "mouseMoved", x: 4, y: 2 });
+  });
+  assert.deepEqual(expressions.map((e) => e.endsWith(", true))")), [false, true, true, false, false]);
 });
 
 test("highlighting a pointer that was never placed sends nothing yet", () => {
@@ -564,7 +575,7 @@ test("only true highlights the pointer", () => {
       browser.highlightPointer(on);
       browser.mouse({ type: "mouseMoved", x: 300, y: 200 });
     });
-    assert.deepEqual(expressions, ["void (window.__noslidesPointer?.(300, 200, false))"], String(on));
+    assert.deepEqual(expressions, ["void (window.__noslidesPointer?.(300, 200, false, false))"], String(on));
   }
 });
 

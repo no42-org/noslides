@@ -1346,19 +1346,22 @@
       Object.assign(arrow.style, { fill: "#fff", stroke: "#000", strokeWidth: "1.5px", strokeLinejoin: "round" });
       // A red disc around the tip, for an audience that has lost the pointer.
       const glow = document.createElementNS(svg, "circle");
-      glow.setAttribute("r", "12");
+      glow.setAttribute("r", "9");
       Object.assign(glow.style, {
-        fill: "rgba(255, 0, 0, 0.45)", stroke: "#f00", strokeWidth: "2px",
-        filter: "drop-shadow(0 0 4px #f00) drop-shadow(0 0 8px #f00)",
+        fill: "rgba(255, 0, 0, 0.6)", stroke: "#f00", strokeWidth: "2px",
+        filter: "drop-shadow(0 0 3px #f00) drop-shadow(0 0 6px #f00)",
       });
       pointer.append(glow, arrow);
       Object.assign(pointer.style, {
         position: "fixed", left: "0", top: "0", margin: "0", width: "16px", height: "25px", overflow: "visible",
         zIndex: "2147483647", pointerEvents: "none", transition: "none",
       });
-      window.__noslidesPointer = (x, y, highlighted) => {
+      window.__noslidesPointer = (x, y, highlighted, pressed) => {
         pointer.style.transform = "translate(" + x + "px, " + y + "px)";
         glow.style.display = highlighted ? "inline" : "none";
+        // Faint, so it hides little of the page. Strong while a button is
+        // down, so the audience sees the click.
+        glow.style.opacity = pressed ? "1" : "0.4";
         // Appended again if the page has replaced or removed it.
         if (!pointer.isConnected) document.documentElement?.append(pointer);
       };
@@ -1368,10 +1371,11 @@
      * Returns a JavaScript expression that shows the pointer of
      * `POINTER_SCRIPT` at (`x`, `y`) in page CSS pixels, or null when either
      * is not a finite number. The pointer gets a red glow when `highlighted`
-     * is true, and none for any other value. The expression does nothing in
+     * is true, and none for any other value. The glow is faint, and strong
+     * when `pressed` is true. The expression does nothing in
      * a page where the script has not run, and it evaluates to undefined.
      */
-    function pointerExpression(x, y, highlighted) {
+    function pointerExpression(x, y, highlighted, pressed) {
       // The values come from the cockpit's mouse events, but the expression
       // runs in the audience page, so it must never carry anything else.
       // Only a value of type number passes, and a finite number turns into a
@@ -1379,7 +1383,7 @@
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
       // `void` keeps a page that replaced the function from sending its
       // return value back to the cockpit on every move.
-      return `void (window.__noslidesPointer?.(${x}, ${y}, ${highlighted === true}))`;
+      return `void (window.__noslidesPointer?.(${x}, ${y}, ${highlighted === true}, ${pressed === true}))`;
     }
 
     /**
@@ -1400,7 +1404,8 @@
      * `mouse` takes `Input.dispatchMouseEvent` parameters with `x` and `y` in
      * page CSS pixels, and also shows a pointer at that point in the page.
      * `highlightPointer(true)` gives that pointer a red glow, at once and on
-     * every later page, until `highlightPointer(false)`.
+     * every later page, until `highlightPointer(false)`. The glow is
+     * stronger from a `mousePressed` to the next `mouseReleased`.
      * `key` takes the result of `protocolKey`.
      * Every method may be called at any time. Calls made before the module
      * has attached to the page are sent once it has. Calls after the page
@@ -1417,7 +1422,7 @@
       let lost = false;
       const answers = new Map(); // message id -> callback for Chrome's answer
       const waiting = []; // sends held back until the page is attached
-      const pointer = { x: null, y: null, highlighted: false }; // x and y in page CSS pixels, null until first placed
+      const pointer = { x: null, y: null, highlighted: false, pressed: false }; // x and y in page CSS pixels, null until first placed
       const reportAddress = (url) => onAddress(/^https?:/.test(url) ? url : "");
       const unanswered = new Set(); // resolvers of command promises, released when the page is lost
 
@@ -1478,7 +1483,7 @@
       // The page forgets the pointer on every navigation, so each placement
       // carries all of it.
       function placePointer() {
-        const expression = pointerExpression(pointer.x, pointer.y, pointer.highlighted);
+        const expression = pointerExpression(pointer.x, pointer.y, pointer.highlighted, pointer.pressed);
         if (expression) command("Runtime.evaluate", { expression });
       }
 
@@ -1518,6 +1523,8 @@
           command("Input.dispatchMouseEvent", params);
           pointer.x = params.x;
           pointer.y = params.y;
+          if (params.type === "mousePressed") pointer.pressed = true;
+          if (params.type === "mouseReleased") pointer.pressed = false;
           placePointer();
         },
         highlightPointer: (on) => {
