@@ -12,450 +12,217 @@
   <meta property="og:title" content="noslides" />
   <meta property="og:description" content="Present live terminal demos with a runbook and talk track. No slides." />
   <meta property="og:image" content="https://noslides.dev/cockpit.png" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b2330'/%3E%3Cpath d='M8 11l6 5-6 5M16 22h8' stroke='%235eead4' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230078bf'/%3E%3Cpath d='M8 11l6 5-6 5M16 22h8' stroke='%23ffe800' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <style>
-    /* Fonts are served from this host so visitors make no third-party requests. */
-    @font-face {
-      font-family: 'Bricolage Grotesque';
-      src: url('fonts/bricolage-grotesque-latin.woff2') format('woff2');
-      font-weight: 400 800;
-      font-stretch: 75% 100%;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'JetBrains Mono';
-      src: url('fonts/jetbrains-mono-latin.woff2') format('woff2');
-      font-weight: 400 700;
-      font-display: swap;
-    }
+    @font-face { font-family: 'Bungee'; src: url('fonts/bungee.woff2') format('woff2'); font-display: swap; }
+    @font-face { font-family: 'Space Mono'; src: url('fonts/space-mono.woff2') format('woff2'); font-display: swap; }
 
     :root {
-      /* Matte projection screen behind everything, stage ink on top. */
-      --screen: #dfe3e7;
-      --screen-shade: #cfd5db;
-      --ink: #17202b;
-      --ink-soft: #4a5563;
-      --term: #1b2330;
-      --term-line: #2c3646;
-      --term-text: #d6dde6;
-      /* The product's own colours: indigo marks the current step, teal the browser. */
-      --indigo: #6366f1;
-      --indigo-soft: #a5b4fc;
-      --teal: #0f766e;
-      --teal-bright: #5eead4;
-      --amber: #fcd34d;
-      --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-      --measure: 34rem;
+      /* Riso inks: they overprint, so overlaps darken with multiply. */
+      --paper: #f3f1f6;
+      --pink: #ff48b0;
+      --blue: #0078bf;
+      --yellow: #ffe800;
+      --ink: #1d1a2f;
+      --display: 'Bungee', Impact, sans-serif;
+      --mono: 'Space Mono', ui-monospace, monospace;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html { background: var(--screen); color: var(--ink); }
+    html { background: var(--paper); color: var(--ink); }
     body {
-      font-family: var(--font-display);
-      font-size: 1.125rem;
-      line-height: 1.55;
-      font-variation-settings: 'opsz' 14;
-      -webkit-font-smoothing: antialiased;
+      font: 1.05rem/1.6 var(--mono);
+      /* Paper grain from a halftone dot field. */
+      background-image: radial-gradient(rgba(29, 26, 47, 0.07) 1px, transparent 1.2px);
+      background-size: 6px 6px;
     }
+    a { color: inherit; }
+    :focus-visible { outline: 3px dashed var(--blue); outline-offset: 4px; }
+    .wrap { width: min(70rem, 100% - 2.5rem); margin-inline: auto; }
 
-    a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
-    a:hover { color: var(--teal); }
-    :focus-visible { outline: 3px solid var(--indigo); outline-offset: 3px; border-radius: 4px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding-block: 1.25rem; }
+    .logo { font: 1.2rem var(--display); text-decoration: none; color: var(--blue); }
+    header nav { display: flex; gap: 1.25rem; }
 
-    .wrap { width: min(72rem, 100% - 3rem); margin-inline: auto; }
-
-    /* Top bar */
-    .bar {
-      display: flex; justify-content: space-between; align-items: baseline;
-      padding-block: 1.5rem;
-    }
-    .wordmark {
-      font-weight: 700; font-size: 1.25rem; letter-spacing: -0.02em; text-decoration: none;
-    }
-    .bar nav { display: flex; gap: 1.5rem; font-size: 1rem; }
-
-    /* Hero: the headline is set like a cue card, wide and tight. */
-    .hero { padding-block: 3rem 2.5rem; }
-    .hero h1 {
-      font-size: clamp(3rem, 9vw, 7.5rem);
-      line-height: 0.92;
-      font-weight: 800;
-      font-stretch: 75%;
-      font-variation-settings: 'opsz' 96;
-      letter-spacing: -0.035em;
-      max-width: 11ch;
-    }
-    .lede {
-      margin-top: 1.75rem;
-      max-width: var(--measure);
-      font-size: 1.3rem;
-      line-height: 1.45;
-      color: var(--ink-soft);
-    }
-
-    /* Install block */
-    .install {
-      margin-top: 2rem;
-      max-width: 36rem;
+    /* The poster */
+    .poster {
       position: relative;
-      background: var(--term);
-      color: var(--term-text);
-      border-radius: 10px;
-      padding: 1.1rem 5rem 1.1rem 1.25rem;
-      font-family: var(--font-mono);
-      font-size: 0.95rem;
-      line-height: 1.7;
-      overflow-x: auto;
+      margin-top: 1.5rem;
+      padding: clamp(1.5rem, 5vw, 3.5rem);
+      background: var(--yellow);
+      overflow: hidden;
     }
-    .install code { white-space: pre; }
-    .install .p { color: var(--teal-bright); user-select: none; }
+    .poster::before {
+      /* A big pink halftone sun, printed on its own layer. */
+      content: '';
+      position: absolute; right: -8rem; top: -8rem;
+      width: 34rem; height: 34rem; border-radius: 50%;
+      background: radial-gradient(var(--pink) 38%, transparent 42%) 0 0 / 14px 14px;
+      mix-blend-mode: multiply;
+      opacity: 0.85;
+    }
+    .billing { position: relative; font: 1rem var(--display); color: var(--blue); }
+    .poster h1 {
+      position: relative;
+      font-family: var(--display);
+      font-weight: 400;
+      font-size: clamp(3rem, 10.5vw, 8.5rem);
+      line-height: 0.88;
+      color: var(--blue);
+      margin-top: 0.75rem;
+    }
+    /* Misregistered second pass in pink: the riso look in one property. */
+    .poster h1 span { display: block; text-shadow: 0.05em 0.04em 0 var(--pink); }
+    .tagline { position: relative; margin-top: 1.5rem; max-width: 34rem; font-size: 1.15rem; }
+    .ticket {
+      position: relative;
+      margin-top: 2rem;
+      display: inline-grid;
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      box-shadow: 8px 8px 0 var(--blue);
+      max-width: 100%;
+    }
+    .ticket-head {
+      display: flex; justify-content: space-between; gap: 2rem;
+      padding: 0.5rem 1rem;
+      border-bottom: 3px dashed var(--ink);
+      font: 0.85rem var(--display);
+    }
+    .ticket pre { padding: 1rem; font: 0.95rem/1.7 var(--mono); overflow-x: auto; }
+    .ticket .p { color: var(--pink); font-weight: 700; user-select: none; }
     .copy {
-      position: absolute; top: 0.6rem; right: 0.6rem;
-      font: 500 0.8rem var(--font-display);
-      color: var(--term-text);
-      background: var(--term-line);
-      border: 0; border-radius: 6px;
-      padding: 0.35rem 0.7rem;
-      cursor: pointer;
+      font: 0.85rem var(--display); background: var(--pink); color: var(--paper);
+      border: 0; padding: 0.2rem 0.6rem; cursor: pointer;
     }
-    .copy:hover { background: #3a4659; }
-    .needs { margin-top: 0.9rem; font-size: 1rem; color: var(--ink-soft); }
 
-    /* Stage: the two screens of a talk, side by side. */
-    .stage {
-      margin-top: 4.5rem;
-      display: grid;
-      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-      gap: 1.5rem;
+    /* Live show: projector and setlist */
+    h2 {
+      font: 400 clamp(2rem, 5vw, 3.5rem)/1 var(--display);
+      color: var(--pink);
+      mix-blend-mode: multiply;
+      text-shadow: 0.05em 0.04em 0 var(--blue);
+    }
+    section { margin-top: 5rem; }
+    .lead { margin-top: 1rem; max-width: 36rem; }
+    .show {
+      margin-top: 2rem;
+      display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem;
       align-items: start;
     }
-    .screen-label { font-size: 1rem; color: var(--ink-soft); margin-bottom: 0.6rem; }
-    .screen-label strong { color: var(--ink); font-weight: 600; }
-
     .projector {
-      background: var(--term);
-      border-radius: 10px;
+      background: var(--blue);
+      color: #fff;
       aspect-ratio: 16 / 10;
       padding: 1.25rem 1.4rem;
-      font-family: var(--font-mono);
-      font-size: clamp(0.8rem, 1.4vw, 1.05rem);
-      line-height: 1.6;
-      color: var(--term-text);
+      font: clamp(0.8rem, 1.4vw, 1.05rem)/1.6 var(--mono);
+      border: 3px solid var(--ink);
+      box-shadow: 10px 10px 0 var(--pink);
       overflow: hidden;
-      box-shadow: 0 30px 60px -30px rgba(23, 32, 43, 0.55);
     }
-    .projector .p { color: var(--teal-bright); }
-    .projector .out { color: #8a96a8; white-space: pre; }
-    .cursor {
-      display: inline-block; width: 0.6em; height: 1.1em;
-      vertical-align: text-bottom; background: var(--term-text);
-      animation: blink 1.1s steps(1) infinite;
-    }
+    .projector .p { color: var(--yellow); }
+    .projector .out { white-space: pre; opacity: 0.75; }
+    .cursor { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom; background: var(--yellow); animation: blink 1s steps(1) infinite; }
     @keyframes blink { 50% { opacity: 0; } }
 
-    .cockpit {
-      background: #f4f6f8;
-      border: 1px solid var(--screen-shade);
-      border-radius: 10px;
-      padding: 0.9rem;
-    }
-    .cockpit-head {
-      font-size: 0.92rem;
-      display: flex; justify-content: space-between; align-items: baseline;
-      padding: 0.15rem 0.3rem 0.75rem;
-      font-weight: 600;
-    }
-    .timer { font-family: var(--font-mono); font-weight: 500; color: var(--ink-soft); }
-    .steps { list-style: none; display: grid; gap: 0.4rem; font-size: 0.92rem; }
-    .step {
-      border-radius: 7px;
-      padding: 0.55rem 0.7rem;
-      border: 1px solid transparent;
-      color: var(--ink-soft);
-      transition: background-color 0.25s, border-color 0.25s, color 0.25s;
-    }
-    .step b { display: block; font-weight: 600; color: var(--ink); }
-    .step code { font-family: var(--font-mono); font-size: 0.82rem; }
-    .step .talk { display: none; margin-top: 0.4rem; color: var(--ink); line-height: 1.45; }
-    .step .cue { display: none; margin-top: 0.35rem; font-size: 0.85rem; color: #a16207; }
-    .step[aria-current="step"] {
+    /* The setlist is taped to the floor, a little crooked. */
+    .setlist {
       background: #fff;
-      border-color: var(--indigo);
-      box-shadow: 0 0 0 1px var(--indigo);
+      border: 3px solid var(--ink);
+      padding: 1.25rem 1.25rem 1.5rem;
+      transform: rotate(1.5deg);
+      position: relative;
     }
-    .step[aria-current="step"] .talk,
-    .step[aria-current="step"] .cue { display: block; }
+    .setlist::before, .setlist::after {
+      content: ''; position: absolute; top: -14px; width: 70px; height: 26px;
+      background: rgba(255, 232, 0, 0.85); border: 1px solid rgba(29, 26, 47, 0.15);
+    }
+    .setlist::before { left: 18px; transform: rotate(-6deg); }
+    .setlist::after { right: 18px; transform: rotate(5deg); }
+    .setlist h3 { display: flex; justify-content: space-between; font: 1.1rem var(--display); color: var(--blue); }
+    .setlist ol { list-style: none; margin-top: 0.75rem; counter-reset: song; }
+    .song { counter-increment: song; padding: 0.45rem 0 0.45rem 2.2rem; position: relative; border-top: 2px dotted rgba(29, 26, 47, 0.25); }
+    .song::before { content: counter(song); position: absolute; left: 0; top: 0.35rem; font: 1.1rem var(--display); color: rgba(29, 26, 47, 0.3); }
+    .song b { font-weight: 700; display: block; }
+    .song code { display: block; font-size: 0.85rem; opacity: 0.7; background: none; padding: 0; }
+    .song .cue { display: none; }
+    .song .talk { display: none; font-size: 0.9rem; margin-top: 0.25rem; }
+    .song[aria-current="step"]::before { color: var(--pink); }
+    .song[aria-current="step"] b { background: linear-gradient(transparent 55%, var(--yellow) 55%); display: inline; }
+    .song[aria-current="step"] .talk { display: block; }
 
-    /* Sections below the fold */
-    section { padding-block: 5rem 0; }
-    h2 {
-      font-size: clamp(2rem, 4.5vw, 3.25rem);
-      line-height: 1;
-      font-weight: 750;
-      font-stretch: 80%;
-      font-variation-settings: 'opsz' 72;
-      letter-spacing: -0.025em;
-      max-width: 18ch;
-    }
-    .prose { max-width: var(--measure); margin-top: 1.25rem; color: var(--ink-soft); }
-    .prose + .prose { margin-top: 0.9rem; }
-    .prose code, .facts code {
-      font-family: var(--font-mono); font-size: 0.88em;
-      background: var(--screen-shade); border-radius: 4px; padding: 0.05em 0.3em;
-    }
+    .acts { margin-top: 2rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; list-style: none; }
+    .acts li { border: 3px solid var(--ink); padding: 1.25rem; background: #fff; }
+    .acts li:nth-child(1) { box-shadow: 8px 8px 0 var(--pink); }
+    .acts li:nth-child(2) { box-shadow: 8px 8px 0 var(--blue); }
+    .acts li:nth-child(3) { box-shadow: 8px 8px 0 var(--yellow); }
+    .acts h3 { font: 1.15rem var(--display); }
+    .acts p { margin-top: 0.5rem; font-size: 0.95rem; }
+    code { background: var(--yellow); padding: 0 0.25em; }
 
-    /* A demo script and what the cockpit makes of it */
-    .script {
-      margin-top: 2.25rem;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 1.5rem;
-      align-items: center;
-    }
-    .script pre {
-      background: #f4f6f8;
-      border: 1px solid var(--screen-shade);
-      border-radius: 10px;
-      padding: 1.1rem 1.25rem;
-      font: 0.88rem/1.65 var(--font-mono);
-      overflow-x: auto;
-    }
-    .script pre .h { color: var(--indigo); font-weight: 700; }
-    .script pre .q { color: #a16207; }
-    .script pre .f { color: var(--ink-soft); }
-    .script .step { background: #fff; border-color: var(--indigo); box-shadow: 0 0 0 1px var(--indigo); }
-    .script .step .talk, .script .step .cue { display: block; }
-
-    .facts {
-      margin-top: 2.25rem;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 2.5rem;
-      list-style: none;
-    }
-    .facts h3 { font-size: 1.25rem; font-weight: 650; letter-spacing: -0.01em; }
-    .facts p { margin-top: 0.5rem; color: var(--ink-soft); font-size: 1.02rem; }
-
-    .shot {
-      margin-top: 2.25rem;
-      display: block; width: 100%; height: auto;
-      border-radius: 10px;
-      box-shadow: 0 30px 60px -30px rgba(23, 32, 43, 0.55);
-    }
-
-    footer {
-      margin-top: 6rem;
-      padding-block: 2rem 3rem;
-      border-top: 1px solid var(--screen-shade);
-      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
-      font-size: 0.95rem; color: var(--ink-soft);
-    }
-    footer p { max-width: 40rem; }
+    footer { margin-top: 6rem; padding-block: 2rem 3rem; border-top: 3px solid var(--ink); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
 
     @media (max-width: 52rem) {
-      .stage, .script { grid-template-columns: 1fr; }
-      .facts { grid-template-columns: 1fr; gap: 1.75rem; }
-      .hero { padding-block: 1.5rem 1rem; }
+      .show, .acts { grid-template-columns: 1fr; }
+      .poster::before { width: 13rem; height: 13rem; right: -6rem; top: -7rem; }
     }
-
-    @media (prefers-reduced-motion: reduce) {
-      .cursor { animation: none; }
-      .step { transition: none; }
-    }
+    @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
   </style>
 </head>
 <body>
-  <header class="wrap bar">
-    <a class="wordmark" href="/">noslides</a>
-    <nav>
-      <a href="https://github.com/no42-org/noslides#readme">Docs</a>
-      <a href="https://github.com/no42-org/noslides">GitHub</a>
-    </nav>
+  <header class="wrap">
+    <a class="logo" href="/">noslides</a>
+    <nav><a href="https://github.com/no42-org/noslides#readme">Docs</a><a href="https://github.com/no42-org/noslides">GitHub</a></nav>
   </header>
 
   <main class="wrap">
-    <div class="hero">
-      <h1>Give the demo. Skip the slides.</h1>
-      <p class="lede">
-        noslides puts a clean terminal on the projector and keeps your runbook and talk track on your own screen.
-        You type live. You never lose your place.
-      </p>
-
-      <div class="install">
-        <button class="copy" type="button" data-copy="brew install tmux ttyd
+    <div class="poster">
+      <p class="billing">Live on stage, one terminal only</p>
+      <h1><span>No slides</span><span>tonight.</span></h1>
+      <p class="tagline">noslides puts a clean terminal on the projector and your setlist, cues and talk track on your own screen. You play it live and never lose your place.</p>
+      <div class="ticket">
+        <div class="ticket-head"><span>Admit one</span><button class="copy" type="button" data-copy="brew install tmux ttyd
 git clone https://github.com/no42-org/noslides.git
 cd noslides
-./start-demo.sh">Copy</button>
-        <code><span class="p">$ </span>brew install tmux ttyd
+./start-demo.sh">Copy</button></div>
+        <pre><span class="p">$ </span>brew install tmux ttyd
 <span class="p">$ </span>git clone https://github.com/no42-org/noslides.git
 <span class="p">$ </span>cd noslides
-<span class="p">$ </span>./start-demo.sh</code>
-      </div>
-      <p class="needs">Runs on macOS with tmux and ttyd. The cockpit works in any current browser.</p>
-    </div>
-
-    <div class="stage" aria-label="Example: what the audience sees and what you see">
-      <div>
-        <p class="screen-label"><strong>The projector</strong> shows a full-size terminal.</p>
-        <div class="projector" aria-hidden="true">
-          <div id="term"></div>
-        </div>
-      </div>
-      <div>
-        <p class="screen-label"><strong>Your screen</strong> shows the steps and what to say.</p>
-        <div class="cockpit">
-          <div class="cockpit-head"><span>noslides sample demo</span><span class="timer" id="timer">10:00</span></div>
-          <ol class="steps" id="steps"></ol>
-        </div>
+<span class="p">$ </span>./start-demo.sh</pre>
       </div>
     </div>
 
-    <section aria-labelledby="script-h">
-      <h2 id="script-h">Your demo is one Markdown file.</h2>
-      <p class="prose">
-        Each <code>##</code> heading is a step.
-        A code block is the command, a quote line is your pause cue, and the rest is what you say.
-        Drop the file on the cockpit and it becomes the runbook.
-      </p>
-      <div class="script">
-        <pre aria-label="Markdown source of one step"><span class="h">## Deploy | Apply config</span>
-
-<span class="f">```bash</span>
-acme deploy -f config.yaml
-<span class="f">```</span>
-
-<span class="q">&gt; WAIT for the green Ready line</span>
-
-Under two hundred milliseconds.
-No manual networking, no glue scripts.</pre>
-        <ol class="steps" aria-label="The step in the cockpit">
-          <li class="step"><b>Deploy | Apply config</b><code>$ acme deploy -f config.yaml</code>
-            <span class="cue">WAIT for the green Ready line</span>
-            <span class="talk">Under two hundred milliseconds. No manual networking, no glue scripts.</span>
-          </li>
-        </ol>
+    <section>
+      <h2>Two screens, one show</h2>
+      <p class="lead">The audience watches the terminal on the projector. You see the setlist, with the cue and the talk track for every step.</p>
+      <div class="show">
+        <div class="projector" aria-hidden="true"><div id="term"></div></div>
+        <div class="setlist">
+          <h3><span>Setlist</span><span id="timer">10:00</span></h3>
+          <ol id="steps" data-item="song"></ol>
+        </div>
       </div>
     </section>
 
-    <section aria-labelledby="run-h">
-      <h2 id="run-h">Built for the talk itself.</h2>
-      <ul class="facts">
-        <li>
-          <h3>One shared terminal</h3>
-          <p>The projector and the cockpit show the same tmux session. Type in either one. Click a step to type its command for you.</p>
-        </li>
-        <li>
-          <h3>Web pages too</h3>
-          <p>Start with <code>--browser</code> and a step can open a page in a second, audience-facing Chrome. You drive it from the cockpit.</p>
-        </li>
-        <li>
-          <h3>A clock you can trust</h3>
-          <p>Set the talk length and the timer counts down above the runbook. It turns amber for the last two minutes.</p>
-        </li>
+    <section>
+      <h2>Your road crew</h2>
+      <ul class="acts">
+        <li><h3>One shared terminal</h3><p>Projector and cockpit play the same tmux session. Type in either one, or click a step and it types the command for you.</p></li>
+        <li><h3>Guest browser</h3><p>Start with <code>--browser</code> and a step opens a web page in a second Chrome on the projector. You drive it from the cockpit.</p></li>
+        <li><h3>Never overrun</h3><p>Set the talk length and the timer counts down. It turns amber for the last two minutes.</p></li>
       </ul>
-      <img class="shot" src="cockpit.png" width="1800" height="1111" loading="lazy"
-           alt="The noslides cockpit: a terminal on the left, the runbook with talk tracks on the right, and the timer above it." />
+    </section>
+
+    <section>
+      <h2>Write the set in Markdown</h2>
+      <p class="lead">One <code>##</code> heading per step. A code block is the command, a quote line is your cue, the rest is your talk track. Drop the file on the cockpit.</p>
     </section>
   </main>
 
   <footer class="wrap">
-    <p>
-      Named after Kelsey Hightower's <a href="https://github.com/kelseyhightower/nocode">nocode</a> and his talks, which run in a terminal and need no deck.
-      Apache-2.0.
-    </p>
-    <p>
-      <a href="https://github.com/sponsors/indigo423">Sponsor on GitHub</a> or <a href="https://ko-fi.com/indigo423">Ko-fi</a>
-    </p>
+    <p>A nod to Kelsey Hightower's <a href="https://github.com/kelseyhightower/nocode">nocode</a>. Apache-2.0.</p>
+    <p><a href="https://github.com/sponsors/indigo423">Sponsor on GitHub</a> or <a href="https://ko-fi.com/indigo423">Ko-fi</a></p>
   </footer>
 
-  <script>
-    // The stage replays steps from examples/demo.md: the cockpit moves to a step,
-    // then the projector types its command and prints the output.
-    const STEPS = [
-      { title: 'Blank Slate | Show empty directory', cmd: 'ls -la', cue: 'PAUSE 1.5s, calm smile',
-        talk: "No slides today. We're starting with an empty directory and building this live.",
-        out: 'total 0\ndrwxr-xr-x  2 you  staff  64 Dec 14 13:00 .\ndrwxr-xr-x  9 you  staff 288 Dec 14 13:00 ..' },
-      { title: 'Core Primitive | Inspect minimal config', cmd: 'cat config.yaml', cue: 'PAUSE 2.5s, let the audience read',
-        talk: "Here's the smallest config that actually works. Fifteen lines you can read in five seconds.",
-        out: 'service: shop\nreplicas: 3\nport: 8080' },
-      { title: 'Deploy | Apply config', cmd: 'acme deploy -f config.yaml', cue: 'WAIT for the green Ready line',
-        talk: 'Under two hundred milliseconds. No manual networking, no glue scripts.',
-        out: 'Ready  shop  3/3  184ms' },
-      { title: 'Break It | Simulate packet drop', cmd: 'acme chaos --drop-traffic 50%', cue: 'PAUSE 2s, watch the retries',
-        talk: "Anybody can show a happy path on stage. Let's pull the plug and watch how it handles trouble.",
-        out: 'retry 1/3  shop-2  timeout\nretry 2/3  shop-2  ok' },
-    ];
-
-    const term = document.getElementById('term');
-    const list = document.getElementById('steps');
-    const timer = document.getElementById('timer');
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const items = STEPS.map(s => {
-      const li = document.createElement('li');
-      li.className = 'step';
-      li.innerHTML = '<b></b><code></code><span class="cue"></span><span class="talk"></span>';
-      li.querySelector('b').textContent = s.title;
-      li.querySelector('code').textContent = '$ ' + s.cmd;
-      li.querySelector('.cue').textContent = s.cue;
-      li.querySelector('.talk').textContent = s.talk;
-      list.append(li);
-      return li;
-    });
-
-    const line = (cls, text) => {
-      const div = document.createElement('div');
-      if (cls) div.className = cls;
-      div.textContent = text;
-      term.append(div);
-      return div;
-    };
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-
-    async function show(i) {
-      items.forEach(li => li.removeAttribute('aria-current'));
-      items[i].setAttribute('aria-current', 'step');
-      // Each step starts on a cleared screen, like a presenter who runs `clear`.
-      term.textContent = '';
-      const prompt = line('', '');
-      prompt.innerHTML = '<span class="p">$ </span><span class="cmd"></span><span class="cursor"></span>';
-      const cmd = prompt.querySelector('.cmd');
-      if (still) {
-        cmd.textContent = STEPS[i].cmd;
-      } else {
-        await wait(900);
-        for (const ch of STEPS[i].cmd) { cmd.textContent += ch; await wait(55 + Math.random() * 60); }
-        await wait(500);
-      }
-      prompt.querySelector('.cursor').remove();
-      line('out', STEPS[i].out);
-      const next = line('', '');
-      next.innerHTML = '<span class="p">$ </span><span class="cursor"></span>';
-    }
-
-    async function run() {
-      let left = 600;
-      if (!still) setInterval(() => {
-        left = left > 0 ? left - 1 : 600;
-        timer.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
-      }, 1000);
-      for (let i = 0; ; i = (i + 1) % STEPS.length) {
-        await show(i);
-        if (still) return;
-        await wait(4200);
-      }
-    }
-    run();
-
-    for (const btn of document.querySelectorAll('[data-copy]')) {
-      btn.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(btn.dataset.copy);
-        btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
-      });
-    }
-  </script>
+  <script src="replay.js"></script>
 </body>
 </html>
