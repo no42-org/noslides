@@ -187,6 +187,9 @@ code { font-family: var(--mono); background: var(--toner); color: var(--paper-hi
 
 footer { padding-block: 2rem 3rem; text-align: center; font-size: 0.95rem; }
 footer .sep { margin-inline: 0.5rem; color: var(--toner-soft); }
+/* A footer line wraps after a separator, never inside a link. */
+footer a { white-space: nowrap; }
+footer .sep::after { content: "\200B"; }
 
 /* Imprint and privacy: one taped sheet of typewritten text. */
 .legal { margin-top: 2rem; max-width: 46rem; background: var(--paper-hi); padding: clamp(1.5rem, 5vw, 3rem); rotate: -0.3deg; box-shadow: 0 25px 40px -25px rgba(0,0,0,.6); }
