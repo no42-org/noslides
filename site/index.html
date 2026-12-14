@@ -104,51 +104,16 @@
     }
     section { margin-top: 5rem; }
     .lead { margin-top: 1rem; max-width: 36rem; }
-    .show {
-      margin-top: 2rem;
-      display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem;
-      align-items: start;
-    }
-    .projector {
-      background: var(--blue);
-      color: #fff;
-      aspect-ratio: 16 / 10;
-      padding: 1.25rem 1.4rem;
-      font: clamp(0.8rem, 1.4vw, 1.05rem)/1.6 var(--mono);
+    /* The recording: audience terminal left, cockpit right. */
+    .film { margin-top: 2rem; }
+    .film video {
+      display: block; width: 100%; height: auto;
       border: 3px solid var(--ink);
       box-shadow: 10px 10px 0 var(--pink);
-      overflow: hidden;
+      background: var(--paper);
     }
-    .projector .p { color: var(--yellow); }
-    .projector .out { white-space: pre; opacity: 0.75; }
-    .cursor { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom; background: var(--yellow); animation: blink 1s steps(1) infinite; }
-    @keyframes blink { 50% { opacity: 0; } }
-
-    /* The setlist is taped to the floor, a little crooked. */
-    .setlist {
-      background: #fff;
-      border: 3px solid var(--ink);
-      padding: 1.25rem 1.25rem 1.5rem;
-      transform: rotate(1.5deg);
-      position: relative;
-    }
-    .setlist::before, .setlist::after {
-      content: ''; position: absolute; top: -14px; width: 70px; height: 26px;
-      background: rgba(255, 232, 0, 0.85); border: 1px solid rgba(29, 26, 47, 0.15);
-    }
-    .setlist::before { left: 18px; transform: rotate(-6deg); }
-    .setlist::after { right: 18px; transform: rotate(5deg); }
-    .setlist h3 { display: flex; justify-content: space-between; font: 1.1rem var(--display); color: var(--blue); }
-    .setlist ol { list-style: none; margin-top: 0.75rem; counter-reset: song; }
-    .song { counter-increment: song; padding: 0.45rem 0 0.45rem 2.2rem; position: relative; border-top: 2px dotted rgba(29, 26, 47, 0.25); }
-    .song::before { content: counter(song); position: absolute; left: 0; top: 0.35rem; font: 1.1rem var(--display); color: rgba(29, 26, 47, 0.3); }
-    .song b { font-weight: 700; display: block; }
-    .song code { display: block; font-size: 0.85rem; opacity: 0.7; background: none; padding: 0; }
-    .song .cue { display: none; }
-    .song .talk { display: none; font-size: 0.9rem; margin-top: 0.25rem; }
-    .song[aria-current="step"]::before { color: var(--pink); }
-    .song[aria-current="step"] b { background: linear-gradient(transparent 55%, var(--yellow) 55%); display: inline; }
-    .song[aria-current="step"] .talk { display: block; }
+    .film figcaption { display: flex; margin-top: 1rem; font: 0.95rem var(--display); color: var(--blue); }
+    .film figcaption span { flex: 1; }
 
     .acts { margin-top: 2rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; list-style: none; }
     .acts li { border: 3px solid var(--ink); padding: 1.25rem; background: #fff; }
@@ -162,10 +127,9 @@
     footer { margin-top: 6rem; padding-block: 2rem 3rem; border-top: 3px solid var(--ink); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
 
     @media (max-width: 52rem) {
-      .show, .acts { grid-template-columns: 1fr; }
+      .acts { grid-template-columns: 1fr; }
       .poster::before { width: 13rem; height: 13rem; right: -6rem; top: -7rem; }
     }
-    @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
   </style>
 </head>
 <body>
@@ -194,13 +158,11 @@ cd noslides
     <section>
       <h2>Two screens, one show</h2>
       <p class="lead">The audience watches the terminal on the projector, or a web page when a step opens one. You see the setlist, with the cue and the talk track for every step.</p>
-      <div class="show">
-        <div class="projector" aria-hidden="true"><div id="term"></div></div>
-        <div class="setlist">
-          <h3><span>Setlist</span><span id="timer">10:00</span></h3>
-          <ol id="steps" data-item="song"></ol>
-        </div>
-      </div>
+      <figure class="film">
+        <video src="demo.mp4" poster="demo-poster.jpg" width="1600" height="556" muted loop playsinline preload="metadata"
+               aria-label="Screen recording: the audience terminal on the left and the noslides cockpit on the right, stepping through a short demo."></video>
+        <figcaption><span>The projector</span><span>Your screen</span></figcaption>
+      </figure>
     </section>
 
     <section>
@@ -223,6 +185,23 @@ cd noslides
     <p><a href="https://github.com/sponsors/indigo423">Sponsor on GitHub</a> or <a href="https://ko-fi.com/indigo423">Ko-fi</a></p>
   </footer>
 
-  <script src="replay.js"></script>
+  <script>
+    // The recording plays on its own only for visitors who allow motion.
+    // Everyone else sees the poster frame and gets the player controls.
+    const film = document.querySelector('.film video');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      film.controls = true;
+    } else {
+      film.play().catch(() => { film.controls = true; });
+    }
+
+    for (const btn of document.querySelectorAll('[data-copy]')) {
+      btn.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    }
+  </script>
 </body>
 </html>
