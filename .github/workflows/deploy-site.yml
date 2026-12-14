@@ -1,0 +1,49 @@
+# Copyright 2026 Ronny Trommer <ronny@no42.org>
+# SPDX-License-Identifier: Apache-2.0
+#
+# Publishes site/ to https://noslides.dev when main changes it, or on demand.
+# The deploy key lives in the noslides.dev environment and may only rsync into
+# the site folder on the host. See deploy/README.md for the one-time setup.
+name: deploy-site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - deploy/**
+      - Makefile
+      - .github/workflows/deploy-site.yml
+  workflow_dispatch:
+
+permissions: {}
+
+# One deploy at a time. A running rsync is never cancelled halfway.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment:
+      name: noslides.dev
+      url: https://noslides.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+      - name: Deploy
+        run: make deploy-site
