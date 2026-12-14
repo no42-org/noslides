@@ -1,0 +1,6 @@
+# Copyright 2026 Ronny Trommer <ronny@no42.org>
+# SPDX-License-Identifier: Apache-2.0
+# phatt's SSH host key, checked against /etc/ssh/ssh_host_ed25519_key.pub on
+# the host. make deploy-site trusts only this key. Update it if the host key
+# changes.
+noslides.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOPPz6Xw4MINPjUD+uNEUjP0ZDN9aNaUzpPiRYSpcfb1

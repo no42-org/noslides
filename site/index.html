@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2026 Ronny Trommer <ronny@no42.org>
+  SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>noslides</title>
+  <meta name="description" content="Present live terminal demos with a runbook and talk track. No slides." />
+  <meta property="og:title" content="noslides" />
+  <meta property="og:description" content="Present live terminal demos with a runbook and talk track. No slides." />
+  <meta property="og:image" content="https://noslides.dev/cockpit.png" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%234f46e5'/%3E%3Cpath d='M8 11l6 5-6 5M16 22h8' stroke='%23f1f5f9' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="flyer.css" />
+</head>
+<body>
+  <header class="wrap">
+    <a class="logo" href="/">noslides</a>
+    <nav><a href="https://github.com/no42-org/noslides#readme">Docs</a><a href="https://github.com/no42-org/noslides">GitHub</a><button class="lights" type="button" id="lights"></button></nav>
+  </header>
+
+  <main class="wrap">
+    <div class="flyer tape">
+      <p class="when">warning: contains live demos.</p>
+      <h1><span>just you.</span><span>a shell.</span><span>no slides.</span></h1>
+      <p class="lede">noslides puts a raw terminal on the projector, plus a browser when a step needs one. Your setlist, cues and talk track stay on your own screen. Play it live. Never lose your place.</p>
+      <p class="scrawl">zero slides were harmed</p>
+      <div class="install">
+        <button class="copy" type="button" data-copy="brew install tmux ttyd
+git clone https://github.com/no42-org/noslides.git
+cd noslides
+./start-demo.sh">copy</button>
+        <code style="background:none;padding:0;color:inherit"><span class="p">$ </span>brew install tmux ttyd<br><span class="p">$ </span>git clone https://github.com/no42-org/noslides.git<br><span class="p">$ </span>cd noslides<br><span class="p">$ </span>./start-demo.sh</code>
+      </div>
+    </div>
+
+    <div class="plaid" aria-hidden="true"></div>
+
+    <section>
+      <h2>two screens, zero slides</h2>
+      <p class="lead">The crowd gets the terminal on the projector, or a web page when a step opens one. You get the setlist, with the cue and the talk track for every step.</p>
+      <figure class="film tape">
+        <video src="demo.mp4" poster="demo-poster.jpg" width="1600" height="530" muted loop playsinline preload="metadata"
+               aria-label="Screen recording: the audience terminal on the left and the noslides cockpit on the right, stepping through a short demo."></video>
+        <figcaption><span>what they see</span><span>what you see</span></figcaption>
+      </figure>
+    </section>
+
+    <div class="plaid" aria-hidden="true"></div>
+
+    <section>
+      <h2>the roadies</h2>
+      <ul class="roadies">
+        <li class="tape"><h3>one shared terminal</h3><p>Projector and cockpit play the same tmux session. Type in either one, or click a step and it types the command for you.</p></li>
+        <li class="tape browser"><h3>guest browser</h3><p>Start with <code>--browser</code> and a step opens a web page in a second Chrome on the projector. You drive it from the cockpit.</p></li>
+        <li class="tape"><h3>no encore overrun</h3><p>Set the talk length and the timer counts down. It turns amber for the last two minutes.</p></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>write your set in markdown</h2>
+      <p class="lead">Napkin optional. One <code>##</code> heading per step. A code block is the command, a quote line is your cue, the rest is your talk track. Drop the file on the cockpit.</p>
+    </section>
+
+    <nav class="tabs" aria-label="Links">
+      <a href="https://noslides.dev"><span>noslides.dev</span></a>
+      <a href="https://github.com/no42-org/noslides"><span>github</span></a>
+      <span class="gone" aria-hidden="true"></span>
+      <a href="https://github.com/no42-org/noslides#readme"><span>docs</span></a>
+      <a href="https://github.com/no42-org/noslides/releases"><span>releases</span></a>
+      <span class="gone" aria-hidden="true"></span>
+      <a href="https://github.com/sponsors/indigo423"><span>sponsor</span></a>
+      <a href="https://ko-fi.com/indigo423"><span>ko-fi</span></a>
+    </nav>
+  </main>
+
+  <footer class="wrap">
+    <p>Made with <span role="img" aria-label="love">❤️</span> in <span role="img" aria-label="the EU">🇪🇺</span><span class="sep" aria-hidden="true">·</span><a href="https://ko-fi.com/indigo423">buy me a coffee</a><span class="sep" aria-hidden="true">·</span><a href="/imprint.html">Imprint</a><span class="sep" aria-hidden="true">·</span><a href="/privacy.html">Privacy</a></p>
+  </footer>
+
+  <script>
+    const film = document.querySelector('.film video');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) film.controls = true;
+    else film.play().catch(() => { film.controls = true; });
+
+    for (const btn of document.querySelectorAll('[data-copy]')) {
+      btn.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.textContent = 'copied';
+        setTimeout(() => { btn.textContent = 'copy'; }, 1500);
+      });
+    }
+  </script>
+</body>
+</html>
