@@ -8,6 +8,10 @@ services:
   web:
     image: nginx:stable-alpine
     restart: unless-stopped
+    # Traefik already logs every request and keeps 14 days (see privacy.html).
+    # Docker would keep nginx's duplicate access log forever, so keep none.
+    logging:
+      driver: none
     volumes:
       - ./site:/usr/share/nginx/html:ro
     networks: [traefik]
