@@ -3,3 +3,6 @@ _bmad-output/
 _bmad/
 openspec/
 .superpowers/
+
+# Build output
+build/
