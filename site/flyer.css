@@ -191,7 +191,15 @@ footer .sep { margin-inline: 0.5rem; color: var(--toner-soft); }
 footer a { white-space: nowrap; }
 footer .sep::after { content: "\200B"; }
 /* The deployed commit: there to look up, not to read. */
-footer .build { margin-top: 0.75rem; text-align: right; font-size: 0.7rem; color: var(--toner-soft); opacity: 0.6; }
+/* The empty first column balances the hash, so the footer line stays centred. */
+footer { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 1rem; align-items: baseline; }
+footer p { grid-column: 2; margin: 0; }
+footer .build { grid-column: 3; justify-self: end; font-size: 0.7rem; color: var(--toner-soft); opacity: 0.6; }
+/* On a phone the line needs the full width, so the hash drops below it. */
+@media (max-width: 40rem) {
+  footer { grid-template-columns: 1fr; row-gap: 0.75rem; }
+  footer p, footer .build { grid-column: 1; }
+}
 
 /* Imprint and privacy: one taped sheet of typewritten text. */
 .legal { margin-top: 2rem; max-width: 46rem; background: var(--paper-hi); padding: clamp(1.5rem, 5vw, 3rem); rotate: -0.3deg; box-shadow: 0 25px 40px -25px rgba(0,0,0,.6); }
