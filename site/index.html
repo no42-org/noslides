@@ -12,194 +12,85 @@
   <meta property="og:title" content="noslides" />
   <meta property="og:description" content="Present live terminal demos with a runbook and talk track. No slides." />
   <meta property="og:image" content="https://noslides.dev/cockpit.png" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230078bf'/%3E%3Cpath d='M8 11l6 5-6 5M16 22h8' stroke='%23ffe800' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <style>
-    @font-face { font-family: 'Bungee'; src: url('fonts/bungee.woff2') format('woff2'); font-display: swap; }
-    @font-face { font-family: 'Space Mono'; src: url('fonts/space-mono.woff2') format('woff2'); font-display: swap; }
-
-    :root {
-      /* Riso inks: they overprint, so overlaps darken with multiply. */
-      --paper: #f3f1f6;
-      --pink: #ff48b0;
-      --blue: #0078bf;
-      --yellow: #ffe800;
-      --ink: #1d1a2f;
-      --display: 'Bungee', Impact, sans-serif;
-      --mono: 'Space Mono', ui-monospace, monospace;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { background: var(--paper); color: var(--ink); }
-    body {
-      font: 1.05rem/1.6 var(--mono);
-      /* Paper grain from a halftone dot field. */
-      background-image: radial-gradient(rgba(29, 26, 47, 0.07) 1px, transparent 1.2px);
-      background-size: 6px 6px;
-    }
-    a { color: inherit; }
-    :focus-visible { outline: 3px dashed var(--blue); outline-offset: 4px; }
-    .wrap { width: min(70rem, 100% - 2.5rem); margin-inline: auto; }
-
-    header { display: flex; justify-content: space-between; align-items: center; padding-block: 1.25rem; }
-    .logo { font: 1.2rem var(--display); text-decoration: none; color: var(--blue); }
-    header nav { display: flex; gap: 1.25rem; }
-
-    /* The poster */
-    .poster {
-      position: relative;
-      margin-top: 1.5rem;
-      padding: clamp(1.5rem, 5vw, 3.5rem);
-      background: var(--yellow);
-      overflow: hidden;
-    }
-    .poster::before {
-      /* A big pink halftone sun, printed on its own layer. */
-      content: '';
-      position: absolute; right: -8rem; top: -8rem;
-      width: 34rem; height: 34rem; border-radius: 50%;
-      background: radial-gradient(var(--pink) 38%, transparent 42%) 0 0 / 14px 14px;
-      mix-blend-mode: multiply;
-      opacity: 0.85;
-    }
-    .billing { position: relative; font: 1rem var(--display); color: var(--blue); }
-    .poster h1 {
-      position: relative;
-      font-family: var(--display);
-      font-weight: 400;
-      font-size: clamp(3rem, 10.5vw, 8.5rem);
-      line-height: 0.88;
-      color: var(--blue);
-      margin-top: 0.75rem;
-    }
-    /* Misregistered second pass in pink: the riso look in one property. */
-    .poster h1 span { display: block; text-shadow: 0.05em 0.04em 0 var(--pink); }
-    .tagline { position: relative; margin-top: 1.5rem; max-width: 34rem; font-size: 1.15rem; }
-    .ticket {
-      position: relative;
-      margin-top: 2rem;
-      display: inline-grid;
-      background: var(--paper);
-      border: 3px solid var(--ink);
-      box-shadow: 8px 8px 0 var(--blue);
-      max-width: 100%;
-    }
-    .ticket-head {
-      display: flex; justify-content: space-between; gap: 2rem;
-      padding: 0.5rem 1rem;
-      border-bottom: 3px dashed var(--ink);
-      font: 0.85rem var(--display);
-    }
-    .ticket pre { padding: 1rem; font: 0.95rem/1.7 var(--mono); overflow-x: auto; }
-    .ticket .p { color: var(--pink); font-weight: 700; user-select: none; }
-    .copy {
-      font: 0.85rem var(--display); background: var(--pink); color: var(--paper);
-      border: 0; padding: 0.2rem 0.6rem; cursor: pointer;
-    }
-
-    /* Live show: projector and setlist */
-    h2 {
-      font: 400 clamp(2rem, 5vw, 3.5rem)/1 var(--display);
-      color: var(--pink);
-      mix-blend-mode: multiply;
-      text-shadow: 0.05em 0.04em 0 var(--blue);
-    }
-    section { margin-top: 5rem; }
-    .lead { margin-top: 1rem; max-width: 36rem; }
-    /* The recording: audience terminal left, cockpit right. */
-    .film { margin-top: 2rem; }
-    .film video {
-      display: block; width: 100%; height: auto;
-      border: 3px solid var(--ink);
-      box-shadow: 10px 10px 0 var(--pink);
-      background: var(--paper);
-    }
-    .film figcaption { display: flex; margin-top: 1rem; font: 0.95rem var(--display); color: var(--blue); }
-    .film figcaption span { flex: 1; }
-
-    .acts { margin-top: 2rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; list-style: none; }
-    .acts li { border: 3px solid var(--ink); padding: 1.25rem; background: #fff; }
-    .acts li:nth-child(1) { box-shadow: 8px 8px 0 var(--pink); }
-    .acts li:nth-child(2) { box-shadow: 8px 8px 0 var(--blue); }
-    .acts li:nth-child(3) { box-shadow: 8px 8px 0 var(--yellow); }
-    .acts h3 { font: 1.15rem var(--display); }
-    .acts p { margin-top: 0.5rem; font-size: 0.95rem; }
-    code { background: var(--yellow); padding: 0 0.25em; }
-
-    footer { margin-top: 6rem; padding-block: 2rem 3rem; border-top: 3px solid var(--ink); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
-
-    @media (max-width: 52rem) {
-      .acts { grid-template-columns: 1fr; }
-      .poster::before { width: 13rem; height: 13rem; right: -6rem; top: -7rem; }
-    }
-  </style>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%234f46e5'/%3E%3Cpath d='M8 11l6 5-6 5M16 22h8' stroke='%23f1f5f9' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="flyer.css" />
 </head>
 <body>
   <header class="wrap">
     <a class="logo" href="/">noslides</a>
-    <nav><a href="https://github.com/no42-org/noslides#readme">Docs</a><a href="https://github.com/no42-org/noslides">GitHub</a></nav>
+    <nav><a href="https://github.com/no42-org/noslides#readme">Docs</a><a href="https://github.com/no42-org/noslides">GitHub</a><button class="lights" type="button" id="lights"></button></nav>
   </header>
 
   <main class="wrap">
-    <div class="poster">
-      <p class="billing">Live on stage, straight from your terminal</p>
-      <h1><span>No slides</span><span>tonight.</span></h1>
-      <p class="tagline">noslides puts a clean terminal on the projector, plus a browser when a step needs one. Your setlist, cues and talk track stay on your own screen. You play it live and never lose your place.</p>
-      <div class="ticket">
-        <div class="ticket-head"><span>Admit one</span><button class="copy" type="button" data-copy="brew install tmux ttyd
+    <div class="flyer tape">
+      <p class="when">warning: contains live demos.</p>
+      <h1><span>just you.</span><span>a shell.</span><span>no slides.</span></h1>
+      <p class="lede">noslides puts a raw terminal on the projector, plus a browser when a step needs one. Your setlist, cues and talk track stay on your own screen. Play it live. Never lose your place.</p>
+      <p class="scrawl">zero slides were harmed</p>
+      <div class="install">
+        <button class="copy" type="button" data-copy="brew install tmux ttyd
 git clone https://github.com/no42-org/noslides.git
 cd noslides
-./start-demo.sh">Copy</button></div>
-        <pre><span class="p">$ </span>brew install tmux ttyd
-<span class="p">$ </span>git clone https://github.com/no42-org/noslides.git
-<span class="p">$ </span>cd noslides
-<span class="p">$ </span>./start-demo.sh</pre>
+./start-demo.sh">copy</button>
+        <code style="background:none;padding:0;color:inherit"><span class="p">$ </span>brew install tmux ttyd<br><span class="p">$ </span>git clone https://github.com/no42-org/noslides.git<br><span class="p">$ </span>cd noslides<br><span class="p">$ </span>./start-demo.sh</code>
       </div>
     </div>
 
+    <div class="plaid" aria-hidden="true"></div>
+
     <section>
-      <h2>Two screens, one show</h2>
-      <p class="lead">The audience watches the terminal on the projector, or a web page when a step opens one. You see the setlist, with the cue and the talk track for every step.</p>
-      <figure class="film">
-        <video src="demo.mp4" poster="demo-poster.jpg" width="1600" height="556" muted loop playsinline preload="metadata"
+      <h2>two screens, zero slides</h2>
+      <p class="lead">The crowd gets the terminal on the projector, or a web page when a step opens one. You get the setlist, with the cue and the talk track for every step.</p>
+      <figure class="film tape">
+        <video src="demo.mp4" poster="demo-poster.jpg" width="1600" height="530" muted loop playsinline preload="metadata"
                aria-label="Screen recording: the audience terminal on the left and the noslides cockpit on the right, stepping through a short demo."></video>
-        <figcaption><span>The projector</span><span>Your screen</span></figcaption>
+        <figcaption><span>what they see</span><span>what you see</span></figcaption>
       </figure>
     </section>
 
+    <div class="plaid" aria-hidden="true"></div>
+
     <section>
-      <h2>Your road crew</h2>
-      <ul class="acts">
-        <li><h3>One shared terminal</h3><p>Projector and cockpit play the same tmux session. Type in either one, or click a step and it types the command for you.</p></li>
-        <li><h3>Guest browser</h3><p>Start with <code>--browser</code> and a step opens a web page in a second Chrome on the projector. You drive it from the cockpit.</p></li>
-        <li><h3>Never overrun</h3><p>Set the talk length and the timer counts down. It turns amber for the last two minutes.</p></li>
+      <h2>the roadies</h2>
+      <ul class="roadies">
+        <li class="tape"><h3>one shared terminal</h3><p>Projector and cockpit play the same tmux session. Type in either one, or click a step and it types the command for you.</p></li>
+        <li class="tape browser"><h3>guest browser</h3><p>Start with <code>--browser</code> and a step opens a web page in a second Chrome on the projector. You drive it from the cockpit.</p></li>
+        <li class="tape"><h3>no encore overrun</h3><p>Set the talk length and the timer counts down. It turns amber for the last two minutes.</p></li>
       </ul>
     </section>
 
     <section>
-      <h2>Write the set in Markdown</h2>
-      <p class="lead">One <code>##</code> heading per step. A code block is the command, a quote line is your cue, the rest is your talk track. Drop the file on the cockpit.</p>
+      <h2>write your set in markdown</h2>
+      <p class="lead">Napkin optional. One <code>##</code> heading per step. A code block is the command, a quote line is your cue, the rest is your talk track. Drop the file on the cockpit.</p>
     </section>
+
+    <nav class="tabs" aria-label="Links">
+      <a href="https://noslides.dev"><span>noslides.dev</span></a>
+      <a href="https://github.com/no42-org/noslides"><span>github</span></a>
+      <span class="gone" aria-hidden="true"></span>
+      <a href="https://github.com/no42-org/noslides#readme"><span>docs</span></a>
+      <a href="https://github.com/no42-org/noslides/releases"><span>releases</span></a>
+      <span class="gone" aria-hidden="true"></span>
+      <a href="https://github.com/sponsors/indigo423"><span>sponsor</span></a>
+      <a href="https://ko-fi.com/indigo423"><span>ko-fi</span></a>
+    </nav>
   </main>
 
   <footer class="wrap">
-    <p>Apache-2.0.</p>
-    <p><a href="https://github.com/sponsors/indigo423">Sponsor on GitHub</a> or <a href="https://ko-fi.com/indigo423">Ko-fi</a></p>
+    <p>Made with <span role="img" aria-label="love">❤️</span> in <span role="img" aria-label="the EU">🇪🇺</span><span class="sep" aria-hidden="true">·</span><a href="https://ko-fi.com/indigo423">buy me a coffee</a><span class="sep" aria-hidden="true">·</span><a href="/imprint.html">Imprint</a><span class="sep" aria-hidden="true">·</span><a href="/privacy.html">Privacy</a></p>
   </footer>
 
   <script>
-    // The recording plays on its own only for visitors who allow motion.
-    // Everyone else sees the poster frame and gets the player controls.
     const film = document.querySelector('.film video');
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      film.controls = true;
-    } else {
-      film.play().catch(() => { film.controls = true; });
-    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) film.controls = true;
+    else film.play().catch(() => { film.controls = true; });
 
     for (const btn of document.querySelectorAll('[data-copy]')) {
       btn.addEventListener('click', async () => {
         await navigator.clipboard.writeText(btn.dataset.copy);
-        btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        btn.textContent = 'copied';
+        setTimeout(() => { btn.textContent = 'copy'; }, 1500);
       });
     }
   </script>

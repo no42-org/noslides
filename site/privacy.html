@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2026 Ronny Trommer <ronny@no42.org>
+  SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy · noslides</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%234f46e5'/%3E%3Cpath d='M8 11l6 5-6 5M16 22h8' stroke='%23f1f5f9' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="flyer.css" />
+</head>
+<body>
+  <header class="wrap">
+    <a class="logo" href="/">noslides</a>
+    <nav><a href="https://github.com/no42-org/noslides#readme">Docs</a><a href="https://github.com/no42-org/noslides">GitHub</a><button class="lights" type="button" id="lights"></button></nav>
+  </header>
+
+  <main class="wrap">
+    <article class="legal tape">
+      <a class="back" href="/">back to noslides</a>
+      <h1>privacy</h1>
+      <p>This notice describes what personal data is processed when you visit noslides.dev, and on what legal basis. The site is non-commercial and operated by the person named in the <a href="/imprint.html">imprint</a>.</p>
+
+      <h2>Summary</h2>
+      <ul>
+        <li>No cookies, no analytics, no tracking, no third-party embeds.</li>
+        <li>The web server keeps standard access logs (IP address, request, user agent, timestamp) for 14 days, then deletes them.</li>
+        <li>A small theme preference is stored in your browser's <code>localStorage</code> so the site remembers your light or dark choice. Nothing is sent to the server.</li>
+      </ul>
+
+      <h2>How the site works</h2>
+      <p>noslides.dev is a static website. Its HTML, CSS, JavaScript, fonts, images and the demo video are all delivered from this server. The noslides tool itself runs on your own computer and sends nothing to this site.</p>
+
+      <h2>Hosting</h2>
+      <p>This site is hosted on a virtual private server provided by IONOS SE, Elgendorfer Straße 57, 56410 Montabaur, Germany. When you connect, IONOS necessarily processes your IP address and other connection metadata to route the request. Their handling of this data is described in the <a href="https://www.ionos.de/terms-gtc/privacy-policy/">IONOS privacy policy</a>.</p>
+
+      <h2>Server logs</h2>
+      <p>The reverse proxy (Traefik) on the server records a standard access log entry for each request:</p>
+      <ul>
+        <li>IP address of the requesting client</li>
+        <li>Date and time of the request</li>
+        <li>Requested URL and HTTP method</li>
+        <li>HTTP status code and response size</li>
+        <li>User agent and referrer headers, if sent by your browser</li>
+      </ul>
+      <p>These logs are used only to operate the service: diagnosing errors, investigating abuse and protecting the server. They are kept for 14 days and then deleted automatically. They are not used for analytics or profiling and are not shared with third parties.</p>
+      <p>Legal basis: Art. 6 (1) (f) GDPR, the legitimate interest in the secure and reliable operation of the service.</p>
+
+      <h2>Transport encryption (TLS)</h2>
+      <p>Connections to this site are encrypted with TLS. Certificates are issued automatically by <a href="https://letsencrypt.org/">Let's Encrypt</a> (Internet Security Research Group). Issuing a certificate involves a public ACME challenge against the server's domain. No visitor data is shared with Let's Encrypt as part of normal browsing.</p>
+
+      <h2>Cookies and local storage</h2>
+      <p>This site sets no cookies. It uses your browser's <code>localStorage</code> to remember one preference, the light or dark theme, under the key <code>noslides-theme</code>. This data stays on your device and is never sent to the server. You can clear it at any time in your browser's site data settings.</p>
+
+      <h2>Third parties</h2>
+      <p>The site loads no third-party fonts, scripts, analytics or embeds. The only outbound connections are links you click yourself, for example to GitHub, GitHub Sponsors or Ko-fi. Those sites have their own privacy policies.</p>
+
+      <h2>Your rights</h2>
+      <p>Under the GDPR you have the right to information, rectification, erasure, restriction of processing, data portability and to object to processing. You also have the right to lodge a complaint with a supervisory authority. To exercise any of these rights, contact the email address listed in the <a href="/imprint.html">imprint</a>.</p>
+
+      <h2>Changes to this notice</h2>
+      <p>This notice may change as the site evolves. The current version is always published at <code>/privacy.html</code>. Earlier versions are in the <a href="https://github.com/no42-org/noslides/commits/main/site/privacy.html">Git history</a>.</p>
+    </article>
+  </main>
+
+  <footer class="wrap">
+    <p>Made with <span role="img" aria-label="love">❤️</span> in <span role="img" aria-label="the EU">🇪🇺</span><span class="sep" aria-hidden="true">·</span><a href="https://ko-fi.com/indigo423">buy me a coffee</a><span class="sep" aria-hidden="true">·</span><a href="/imprint.html">Imprint</a><span class="sep" aria-hidden="true">·</span><a href="/privacy.html" aria-current="page">Privacy</a></p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,205 @@
+/* Copyright 2026 Ronny Trommer <ronny@no42.org>
+   SPDX-License-Identifier: Apache-2.0
+   Styles of the grunge flyer pages: landing page, imprint and privacy. */
+@font-face { font-family: 'Rubik Dirt'; src: url('fonts/rubik-dirt.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Special Elite'; src: url('fonts/special-elite.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Permanent Marker'; src: url('fonts/permanent-marker.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Courier Prime'; src: url('fonts/courier-prime.woff2') format('woff2'); font-display: swap; }
+
+:root {
+  /* The cockpit's palette, on paper. Each accent keeps its meaning from the app:
+     indigo = the current step, amber = a pause cue, teal = the audience browser. */
+  --paper: #e2e8f0;
+  --paper-hi: #f8fafc;
+  --toner: #0f172a;
+  --toner-soft: #475569;
+  --accent: #4f46e5;
+  --accent-dark: #312e81;
+  --cue: #b45309;
+  --teal: #0f766e;
+  --tape: #94a3b8;
+  --dirt: 'Rubik Dirt', Impact, sans-serif;
+  --type: 'Special Elite', 'Courier New', monospace;
+  --marker: 'Permanent Marker', 'Comic Sans MS', cursive;
+  --mono: 'Courier Prime', 'Courier New', monospace;
+  --term-bg: #0f131a;
+  --term-fg: #e2e8f0;
+  --prompt: #34d399;
+  --grain-blend: multiply;
+  --grain-opacity: 0.35;
+  --grain-filter: none;
+  color-scheme: light;
+}
+/* Lights off: the same flyer as a photocopy negative on a club wall. */
+:root[data-theme="dark"] {
+  --paper: #0f131a;
+  --paper-hi: #1a212e;
+  --toner: #f1f5f9;
+  --toner-soft: #64748b;
+  --accent: #818cf8;
+  --accent-dark: #3730a3;
+  --cue: #fcd34d;
+  --teal: #5eead4;
+  --tape: #334155;
+  --term-bg: #090b10;
+  --term-fg: #cbd5e1;
+  --prompt: #34d399;
+  --grain-blend: screen;
+  --grain-opacity: 0.12;
+  --grain-filter: invert(1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--paper); color: var(--toner); }
+body { font: 1.08rem/1.65 var(--type); position: relative; overflow-x: hidden; }
+
+/* Photocopier grain over the whole page: fractal noise, multiplied in. */
+body::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 10;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: var(--grain-blend); opacity: var(--grain-opacity); filter: var(--grain-filter);
+}
+
+a { color: inherit; text-decoration-thickness: 2px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { width: min(68rem, 100% - 2.5rem); margin-inline: auto; }
+
+header { display: flex; justify-content: space-between; align-items: center; padding-block: 1.25rem; }
+.logo { font: 1.6rem var(--marker); text-decoration: none; rotate: -3deg; display: inline-block; }
+header nav { display: flex; gap: 1.25rem; align-items: center; }
+/* Phones: the tear-off tabs carry Docs and GitHub, so the header keeps only the switch. */
+@media (max-width: 30rem) { header nav a { display: none; } }
+.lights {
+  font: 1.05rem var(--marker); color: var(--accent);
+  background: none; border: 2px solid currentColor; padding: 0 0.6rem;
+  rotate: 2deg; cursor: pointer;
+}
+.lights:hover { background: var(--accent); color: var(--paper-hi); }
+
+/* Duct tape strip, reused wherever something is stuck to the page. */
+.tape { position: relative; }
+.tape::before {
+  content: ''; position: absolute; top: -16px; left: 50%; translate: -50% 0; rotate: -3deg;
+  width: 120px; height: 30px; z-index: 2;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 2px, transparent 2px 6px),
+    var(--tape);
+  opacity: 0.92;
+  clip-path: polygon(3% 0, 97% 4%, 100% 30%, 96% 55%, 100% 80%, 97% 100%, 2% 96%, 0 70%, 4% 45%, 0 20%);
+}
+
+/* Hero: the flyer itself */
+.flyer {
+  margin-top: 1.5rem;
+  background: var(--paper-hi);
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+  rotate: -0.6deg;
+  box-shadow: 0 2px 0 var(--toner-soft), 0 25px 40px -25px rgba(0,0,0,.6);
+}
+.flyer .tape::before { left: 12%; }
+.when { font: 1.35rem var(--marker); color: var(--cue); rotate: -2deg; display: inline-block; }
+h1 {
+  font: 400 clamp(3.2rem, 12vw, 9.5rem)/0.85 var(--dirt);
+  text-transform: lowercase;
+  letter-spacing: -0.02em;
+  margin-top: 0.5rem;
+}
+h1 span { display: block; }
+h1 span:nth-child(2) { padding-left: 0.6em; }
+h1 span:nth-child(3) { color: var(--accent); }
+.lede { margin-top: 1.5rem; max-width: 33rem; font-size: 1.15rem; }
+.scrawl {
+  font: 1.5rem/1.15 var(--marker); color: var(--cue);
+  display: inline-block; rotate: 4deg; margin: 1.25rem 0 0 2rem;
+}
+.scrawl::before { content: ''; display: block; width: 3.2rem; height: 2px; background: currentColor; margin-bottom: 0.35rem; rotate: -18deg; }
+
+.install {
+  margin-top: 2rem; max-width: 36rem;
+  background: var(--term-bg); color: var(--term-fg);
+  box-shadow: 0 0 0 2px var(--toner-soft);
+  padding: 1rem 5.5rem 1rem 1.2rem; position: relative;
+  font: 0.98rem/1.75 var(--mono); overflow-x: auto;
+  rotate: 0.8deg;
+}
+.install code { white-space: pre; }
+.install .p { color: var(--prompt); user-select: none; }
+.copy {
+  position: absolute; top: 0.6rem; right: 0.6rem;
+  font: 1rem var(--marker); background: var(--paper-hi); color: var(--toner);
+  border: 0; padding: 0.1rem 0.7rem; cursor: pointer; rotate: -4deg;
+}
+.copy:hover { background: var(--accent); color: var(--paper-hi); }
+
+/* A strip of indigo plaid between sections. */
+.plaid {
+  height: 26px; margin-top: 4.5rem;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 18px, rgba(0,0,0,.45) 18px 24px, transparent 24px 42px),
+    repeating-linear-gradient(0deg, transparent 0 8px, rgba(0,0,0,.35) 8px 12px, transparent 12px 26px),
+    repeating-linear-gradient(90deg, var(--accent) 0 30px, var(--accent-dark) 30px 42px);
+  rotate: -0.4deg;
+}
+
+section { margin-top: 4rem; }
+h2 { font: 400 clamp(2.2rem, 5.5vw, 4rem)/0.95 var(--dirt); text-transform: lowercase; }
+.lead { margin-top: 1rem; max-width: 36rem; }
+
+.film { margin-top: 2.5rem; rotate: 0.5deg; background: var(--paper-hi); padding: 0.8rem 0.8rem 1rem; box-shadow: 0 25px 40px -25px rgba(0,0,0,.6); }
+.film video { display: block; width: 100%; height: auto; filter: contrast(1.05) saturate(0.85); }
+.film figcaption { display: flex; margin-top: 0.6rem; font: 1.2rem var(--marker); }
+.film figcaption span { flex: 1; }
+
+.roadies { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; list-style: none; }
+.roadies li { background: var(--paper-hi); padding: 1.6rem 1.25rem 1.25rem; box-shadow: 0 18px 30px -22px rgba(0,0,0,.6); }
+.roadies li:nth-child(1) { rotate: -1.4deg; }
+.roadies li:nth-child(2) { rotate: 1deg; margin-top: 1rem; }
+.roadies li:nth-child(3) { rotate: -0.6deg; }
+.roadies h3 { font: 1.45rem/1.1 var(--marker); }
+.roadies .browser h3 { color: var(--teal); }
+.roadies p { margin-top: 0.5rem; font-size: 1rem; }
+code { font-family: var(--mono); background: var(--toner); color: var(--paper-hi); padding: 0 0.3em; }
+
+/* Tear-off tabs, like the bottom of a flyer on a cafe noticeboard.
+   Only the label turns sideways, so each tab's dashed cut stays on its left. */
+.tabs {
+  margin-top: 5rem; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
+  border-top: 2px dashed var(--toner);
+}
+.tabs > * {
+  height: 9.5rem; display: grid; place-items: center;
+  background: var(--paper-hi); border-left: 2px dashed var(--toner);
+  text-decoration: none; font: 0.95rem var(--mono);
+}
+.tabs > :last-child { border-right: 2px dashed var(--toner); }
+.tabs a span { writing-mode: vertical-rl; rotate: 180deg; }
+/* Somebody already took these two: a torn stub hangs on, the wall shows below. */
+.tabs .gone {
+  position: relative; pointer-events: none; border-left-color: transparent;
+  background: linear-gradient(var(--paper-hi) 0 0) top / 100% 1.4rem no-repeat;
+}
+.tabs .gone::after {
+  content: ''; position: absolute; top: 1.4rem; left: 0; right: 0; height: 8px;
+  background: var(--paper-hi);
+  clip-path: polygon(0 0, 100% 0, 100% 40%, 86% 100%, 68% 30%, 47% 90%, 26% 20%, 9% 80%, 0 45%);
+}
+
+footer { padding-block: 2rem 3rem; text-align: center; font-size: 0.95rem; }
+footer .sep { margin-inline: 0.5rem; color: var(--toner-soft); }
+
+/* Imprint and privacy: one taped sheet of typewritten text. */
+.legal { margin-top: 2rem; max-width: 46rem; background: var(--paper-hi); padding: clamp(1.5rem, 5vw, 3rem); rotate: -0.3deg; box-shadow: 0 25px 40px -25px rgba(0,0,0,.6); }
+.legal .back { font: 1.15rem var(--marker); color: var(--accent); text-decoration: none; }
+.legal h1 { font-size: clamp(2.6rem, 8vw, 4.5rem); margin-top: 0.75rem; }
+.legal h2 { font: 1.5rem/1.2 var(--marker); color: var(--accent); margin-top: 2.25rem; }
+.legal p, .legal ul { margin-top: 0.75rem; }
+.legal ul { padding-left: 1.25rem; }
+.legal address { font-style: normal; }
+
+@media (max-width: 52rem) {
+  .roadies { grid-template-columns: 1fr; }
+  .roadies li:nth-child(2) { margin-top: 0; }
+  .tabs { grid-template-columns: repeat(4, 1fr); }
+  .tabs > :nth-child(n+5) { display: none; }
+}
