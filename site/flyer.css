@@ -190,6 +190,8 @@ footer .sep { margin-inline: 0.5rem; color: var(--toner-soft); }
 /* A footer line wraps after a separator, never inside a link. */
 footer a { white-space: nowrap; }
 footer .sep::after { content: "\200B"; }
+/* The deployed commit: there to look up, not to read. */
+footer .build { margin-top: 0.75rem; text-align: right; font-size: 0.7rem; color: var(--toner-soft); opacity: 0.6; }
 
 /* Imprint and privacy: one taped sheet of typewritten text. */
 .legal { margin-top: 2rem; max-width: 46rem; background: var(--paper-hi); padding: clamp(1.5rem, 5vw, 3rem); rotate: -0.3deg; box-shadow: 0 25px 40px -25px rgba(0,0,0,.6); }
