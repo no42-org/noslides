@@ -8,9 +8,15 @@ The landing page in `site/` is served by nginx behind Traefik on phatt.labmonkey
 The `deploy-site` workflow publishes it with `make deploy-site` on every push to `main` that touches the site.
 Run it by hand from the **Actions** tab with **Run workflow**.
 
-The workflow logs in as the `deploy` user with an SSH key that may only rsync into `/srv/noslides.dev`.
-It cannot open a shell or touch Docker.
-A changed `deploy/compose.yml` is copied but takes effect only after `docker compose up -d` on the host.
+The workflow logs in as the `noslides-deploy` user with an SSH key that may only rsync into the site folder on phatt.
+It cannot read files back, open a shell or touch Docker.
+
+## Server side
+
+The `noslides` role in the werkzeughalle Ansible repository owns everything on phatt.
+It runs the nginx container, creates the `noslides-deploy` user and locks its key to `rrsync -wo`.
+Its README covers the run, key rotation and upgrades.
+This repository holds only the page files and the deploy workflow.
 
 ## One-time setup
 
@@ -26,18 +32,7 @@ This writes `noslides-deploy` (private) and `noslides-deploy.pub` (public).
 
 ### 2. Allow the key on phatt
 
-As root on phatt, with the content of `noslides-deploy.pub` in place of `<public key>`:
-
-```sh
-useradd --system --create-home --shell /usr/sbin/nologin deploy
-install -d -m 700 -o deploy -g deploy ~deploy/.ssh
-echo 'command="/usr/bin/rrsync -wo /srv/noslides.dev",restrict <public key>' > ~deploy/.ssh/authorized_keys
-chown deploy:deploy ~deploy/.ssh/authorized_keys && chmod 600 ~deploy/.ssh/authorized_keys
-chown -R deploy:deploy /srv/noslides.dev
-```
-
-`rrsync -wo` lets the key write into `/srv/noslides.dev` and nothing else.
-`restrict` turns off port forwarding, agent forwarding and a terminal.
+Put the content of `noslides-deploy.pub` into `noslides_deploy_pubkey` in werkzeughalle and run the `noslides` play.
 
 ### 3. Store the key in GitHub
 
@@ -51,7 +46,7 @@ gh secret set DEPLOY_SSH_KEY --env noslides.dev < noslides-deploy
 ```
 
 Only `main` can deploy to the `noslides.dev` environment.
-Delete the local `noslides-deploy` file afterwards.
+Delete both local key files afterwards.
 
 ### 4. Try it
 
