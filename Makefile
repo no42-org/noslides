@@ -7,11 +7,12 @@
 SITE_HOST ?= noslides-deploy@noslides.dev
 # Trust only the pinned host key, never one seen for the first time.
 SITE_SSH  := ssh -o UserKnownHostsFile=deploy/known_hosts -o StrictHostKeyChecking=yes
-# The footer of every page links the commit it was deployed from.
+# The footer of every page links the commit it was deployed from, and the
+# asset links carry it as ?v= so browsers fetch new CSS and JS after a deploy.
 COMMIT    := $(shell git rev-parse --short=7 HEAD)
 
 .PHONY: site deploy-site
-# Copies site/ to build/site and puts the commit into the footers.
+# Copies site/ to build/site and puts the commit into the footers and asset links.
 # Open build/site/index.html to preview the result.
 site:
 	rm -rf build/site
